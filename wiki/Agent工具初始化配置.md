@@ -2,7 +2,7 @@
 name: Agent 工具初始化配置
 description: 新 Agent 环境五步初始化清单——定位仓库、双层规则、技能、智能体代理与项目 rules 配置，适用于 Codex、Claude Code、ZCode、MiMo Code 等工具
 type: concept
-updated: 2026-10-27
+updated: 2026-12-07
 tags: [agent, setup, agents-md, claude-md, checklist]
 source: self
 ---
@@ -36,7 +36,6 @@ source: self
 - [[wiki/AGENTS-md-base|AGENTS.md 双层架构模板]] — 第 2 步使用的双层规则模板
 - [[wiki/ce + last30days 技能组合|ce + last30days 技能组合]] — 第 3 步执行的技能安装指令
 - [[wiki/agents-md-claude-md|AGENTS.md 与 CLAUDE.md 配置关系]] — `@AGENTS.md` 导入方案的层级规则与四档配置
-- [[wiki/规格文档|规格文档]] — 第 5 步复制的规则正文及同步维护约定
 
 ### 引用索引
 
