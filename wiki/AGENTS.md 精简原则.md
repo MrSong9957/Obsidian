@@ -1,6 +1,15 @@
+---
+name: AGENTS.md 精简原则
+description: Philipp Schmid 针对 Gemini 4 Neon 总结的 5 条上下文工程精简原则 — 精简全局/项目规则、精简工具 Schema 与按需加载技能时参考
+type: methodology
+updated: 2026-12-08
+tags: [agents-md, context-engineering, gemini, agent-skills, prompt-engineering, tool-calling]
+source: "https://www.philschmid.de/gemini-4-neon-context-engineering"
+---
+
 # AGENTS.md 精简原则
 
-Philipp Schmid 于 2026 年 11 月 25 日发布了这篇文章（[原文链接](https://www.philschmid.de/gemini-4-neon-context-engineering)）。文章的核心结论是：为旧模型编写的严格护栏、规则和技能，会拖慢 Gemini 4 Neon，甚至让它在原本自己可以解决的边缘场景中出错。作者用 Gemini 4 Neon 跑了几周评测并日常编码后，调整了 5 处上下文工程的做法。
+Philipp Schmid 于 2026 年 11 月 25 日发布了这篇文章（[原文链接](https://www.philschmid.de/gemini-4-neon-context-engineering)）。[^1]文章的核心结论是：为旧模型编写的严格护栏、规则和技能，会拖慢 Gemini 4 Neon，甚至让它在原本自己可以解决的边缘场景中出错。作者用 Gemini 4 Neon 跑了几周评测并日常编码后，调整了 5 处上下文工程的做法。
 
 ## 术语
 
@@ -102,3 +111,13 @@ Philipp Schmid 于 2026 年 11 月 25 日发布了这篇文章（[原文链接](
 5. 会话交接：阶段切换时写交接文件开新会话，并行任务立刻分叉，不在中途轻易压缩。
 
 作者最后指出，大多数冗长提示词只是为较弱模型写的旧补丁；删掉冲突和重复规则，让 Gemini 4 Neon 把思考 token 用在真实任务上。
+
+## 相关概念
+
+- [[wiki/AGENTS-md-base|AGENTS-md]] — 全局与项目级 AGENTS.md 双层模板及按需加载索引实践
+- [[wiki/agents-md-claude-md|AGENTS.md 与 CLAUDE.md 配置关系]] — 指令文件四层级放置规则与共存方案
+- [[wiki/Agent Skills|Agent Skills：按任务加载操作说明]] — 按需加载技能与节省首轮上下文的原理
+
+## 引用索引
+
+[^1]: https://www.philschmid.de/gemini-4-neon-context-engineering — Philipp Schmid，Gemini 4 Neon 上下文工程实践（2026-11-25）

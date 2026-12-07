@@ -1,3 +1,12 @@
+---
+name: Pi Agent 学习路线
+description: earendil-works/pi（TypeScript Monorepo）的零基础四步源码学习路线与核心架构拆解 — 入门 Coding Agent 框架时参考
+type: learning-roadmap
+updated: 2026-12-08
+tags: [agent, pi-agent, coding-agent, typescript, learning-roadmap, tui]
+source: "https://github.com/earendil-works/pi"
+---
+
 # Pi Agent 学习路线
 
 ```text
@@ -51,10 +60,9 @@ Pi Agent
 └── 3. apps/ —— 【上层演示与衍生应用：零基础直接跳过】
     ├── p2/                                           # 组合 chord + ai/durable/env/mcp/tui 等库构建的完整应用
     └── p3/                                           # 基于 chord + schema + telemetry 构建的衍生服务应用
-
 ```
 
-该树状图对应 GitHub 官方主仓库 **`[github.com/earendil-works/pi](https://github.com/earendil-works/pi)`**（TypeScript Monorepo，MIT 协议，历史上由 `badlogic/pi-mono` 演进而来）。
+该树状图对应 GitHub 官方主仓库 [github.com/earendil-works/pi](https://github.com/earendil-works/pi)（TypeScript Monorepo，MIT 协议，历史上由 `badlogic/pi-mono` 演进而来）。[^1]
 
 ---
 
@@ -88,34 +96,38 @@ Pi 的目录看似很多，但核心包的依赖方向绝对单向，**下层不
 不要从头到尾通读全仓库（包含 2000+ 页面级文档与多语言配套文件，直接看必弃坑），严格按以下顺序逐层啃：
 
 1. **先跑通体感（30 分钟）**
-* 确保本地安装 **Node.js 22.19+**，全局安装 CLI：`npm install -g --ignore-scripts @earendil-works/pi-coding-agent`。
-* 在空测试文件夹下执行 `pi`，输入 `/login` 接入任意 API Key，让它创建并修改一个测试文件，直观感受流式输出与工具调用过程。
-
+   * 确保本地安装 **Node.js 22.19+**，全局安装 CLI：`npm install -g --ignore-scripts @earendil-works/pi-coding-agent`。
+   * 在空测试文件夹下执行 `pi`，输入 `/login` 接入任意 API Key，让它创建并修改一个测试文件，直观感受流式输出与工具调用过程。
 
 2. **只读模型调用层（1~2 小时）**
-* 打开 `packages/ai/src/types.ts`，看懂一次对话的 `Context` 和 `Message` 长什么样。
-* 打开 `packages/ai/src/models.ts`，再任选 `packages/ai/src/api/` 里一个你熟悉的协议文件（如 `openai-completions` 或 `anthropic-messages`），看清“你的文字怎么变成 HTTP 流式请求”。
-
+   * 打开 `packages/ai/src/types.ts`，看懂一次对话的 `Context` 和 `Message` 长什么样。
+   * 打开 `packages/ai/src/models.ts`，再任选 `packages/ai/src/api/` 里一个你熟悉的协议文件（如 `openai-completions` 或 `anthropic-messages`），看清“你的文字怎么变成 HTTP 流式请求”。
 
 3. **精读核心循环引擎（半天，全库含金量最高）**
-* 依次阅读：`packages/agent/src/types.ts` → `packages/agent/src/agent-loop.ts` → `packages/agent/src/agent.ts`。
-* 读完后拿纸画出：`用户发消息 → convertToLlm → 调模型 → 判 stopReason → 执行工具 → 查 Steering → 查 Follow-up` 的闭环图。
-
+   * 依次阅读：`packages/agent/src/types.ts` → `packages/agent/src/agent-loop.ts` → `packages/agent/src/agent.ts`。
+   * 读完后拿纸画出：`用户发消息 → convertToLlm → 调模型 → 判 stopReason → 执行工具 → 查 Steering → 查 Follow-up` 的闭环图。
 
 4. **看懂如何组装成实用产品（1 天）**
-* 顺着入口 `packages/coding-agent/src/main.ts` 往下摸，重点只看 3 个文件：
-* `src/core/system-prompt.ts`（看它怎么用极简提示词教模型用那 4 个工具）
-* `src/core/agent-session.ts`（看树状会话怎么存和切）
-* `src/core/slash-commands.ts`（看 `/命令` 怎么路由）
+   * 顺着入口 `packages/coding-agent/src/main.ts` 往下摸，重点只看 3 个文件：
+   * `src/core/system-prompt.ts`（看它怎么用极简提示词教模型用那 4 个工具）
+   * `src/core/agent-session.ts`（看树状会话怎么存和切）
+   * `src/core/slash-commands.ts`（看 `/命令` 怎么路由）
 
-
-* 其余 `packages/tui`（终端绘制）、`packages/durable`（持久化）、`packages/chord` 与 `apps/` 属于工程进阶模块，在你自己动手复刻出一个极简版 Agent 之前，**完全不需要碰**。
-
-
+其余 `packages/tui`（终端绘制）、`packages/durable`（持久化）、`packages/chord` 与 `apps/` 属于工程进阶模块，在你自己动手复刻出一个极简版 Agent 之前，**完全不需要碰**。
 
 ---
 
-**事实核查与置信度标注**
+## 事实核查与置信度标注
 
-* **核心 4 包结构、关键文件路径、`agent-loop` 机制、内置工具与安全特性**：**高**（已核查 `[github.com/earendil-works/pi](https://github.com/earendil-works/pi)` 源码路径、官方 README 及 2026 年 11 月末索引的 DeepWiki/Repowise 架构记录）。
+* **核心 4 包结构、关键文件路径、`agent-loop` 机制、内置工具与安全特性**：**高**（已核查 [github.com/earendil-works/pi](https://github.com/earendil-works/pi) 源码路径、官方 README 及 2026 年 11 月末索引的 DeepWiki/Repowise 架构记录）。
 * **外围支撑包与衍生应用（`packages/durable`、`env`、`mcp`、`codemode`、`chord`、`apps/p2`、`apps/p3`）内部细粒度文件**：**中**（顶层包名与职责已从仓库依赖表与文档核实，但该仓库迭代极快，个别非核心子包或早期社区文章中提及的 `protocol`/`client`/`server`/`session-backends` 在最新提交中可能存在合并或目录重构，具体到内部子文件需以 `git clone` 后的最新 `main` 分支为准）。
+
+## 相关概念
+
+- [[wiki/Agent核心循环|Agent 核心循环：上下文组装与工具执行]] — 理解通用 Agent 主循环与工具执行流程
+- [[wiki/Agent驱动Rust学习|Agent驱动Rust学习：以Codex为地图构建Coding Agent Runtime能力]] — 同类以开源 Coding Agent 仓库为地图的学习路线
+- [[wiki/Agent Skills|Agent Skills：按任务加载操作说明]] — 对应 Pi `coding-agent` 的按需加载 Skills 机制
+
+## 引用索引
+
+[^1]: https://github.com/earendil-works/pi — Pi Agent 官方仓库源码与 README 文档

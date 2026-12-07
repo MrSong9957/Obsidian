@@ -1,6 +1,6 @@
 ---
 type: index
-updated: 2026-11-22
+updated: 2026-12-08
 ---
 
 # Wiki 索引
@@ -15,6 +15,8 @@ updated: 2026-11-22
 | [[wiki/5步学习法第5步：迁移应用，让知识真正变成你的能力\|5步学习法第5步：迁移应用，让知识真正变成你的能力]] | 学习的终极目的是解决从未见过的新问题，本文讲迁移能力的含义、培养方法和完整学习闭环 | transfer-learning, knowledge-application, metacognition, learning-system, first-principles |
 | [[wiki/90%的人都在犯的5个学习误区，正在拖垮你的努力\|90%的人都在犯的5个学习误区，正在拖垮你的努力]] | 90%的人在犯的5个学习错误，每个都违背大脑底层规律 | learning-myths, mistake-analysis, first-principles, study-habits, brain-science |
 | [[wiki/AGENTS-md-base\|AGENTS-md]] | 全局行为准则与项目开发规范的双层 AGENTS.md 模板；默认使用 Codex 目录，兼容 Claude Cod... | agent, agents-md, claude-md, template, karpathy, setup |
+| [[wiki/AGENTS.md 精简原则\|AGENTS.md 精简原则]] | Philipp Schmid 针对 Gemini 4 Neon 总结的 5 条上下文工程精简原则 — 精简全局/项目规则、精简工具 Schema 与按需加载技能时参考 | agents-md, context-engineering, gemini, agent-skills, prompt-engineering, tool-calling |
+| [[wiki/AI 电影感\|AI 电影感]] | AI 绘图与视频生成中的镜头、构图、布光、色彩与版面控制指南 — 编写画面提示词或用代码排版时参考 | ai, prompt-engineering, cinematography, composition, lighting, color-theory, visual-design |
 | [[wiki/AI-Agent-的最小结构\|AI Agent 的最小结构：Model、Context、Tools 与 Environment]] | 理解现代 Agent 由什么组成，以及 Agent 与外部环境之间如何形成行动闭环。 | agent, llm, context, tools, harness, environment |
 | [[wiki/AI时代知识管理防御体系与核心书单\|AI时代知识管理防御体系与核心书单]] | 构建“信源过滤-深度加工-输出验证”三层防线抵御AI噪声，并附6本搭建底层认知结构的必读书单及适用场景 | pkm, ai-era, information-defense, book-list, cognitive-framework, anti-algorithm-bias, engineering-thinking |
 | [[wiki/API消息如何变成模型输入\|Chat Template：API 消息如何变成模型输入]] | 理解消息格式转换，以及它对工具调用、思考内容保留和缓存复用的影响。 | llm, chat-template, tokenization, tool-calling, kv-cache |
@@ -46,6 +48,7 @@ updated: 2026-11-22
 | [[wiki/Mem0 与 Memobase\|Mem0 与 Memobase：记忆更新、检索和用户画像的设计取舍]] | 理解两种记忆框架怎样处理信息变化、控制成本，以及它们与多类型记忆架构的关系。 | agent-memory, mem0, memobase, memory-retrieval, memory-architecture |
 | [[wiki/Obsidian-AI-Skill-实测清单\|Obsidian AI Skill 实测清单：9大Agent联动工具与本地知识库安全实践]] | 提供9个高星Obsidian AI Skill实测排名、安装命令及Git安全回滚策略，解决本地知识库AI自动化与安... | obsidian, ai-skill, agent, knowledge-management, tool-list, local-first, git-safety |
 | [[wiki/Obsidian仓库大脑模型\|Obsidian仓库大脑模型]] | 网页版 ChatGPT 的 Obsidian 仓库管理大脑提示词——三层管理、ADD/UPDATE/NOOP/CO... | brain-model, decision-control, agent-orchestration, obsidian, wiki-management, goal |
+| [[wiki/Pi Agent 学习路线\|Pi Agent 学习路线]] | earendil-works/pi（TypeScript Monorepo）的零基础四步源码学习路线与核心架构拆解 — 入门 Coding Agent 框架时参考 | agent, pi-agent, coding-agent, typescript, learning-roadmap, tui |
 | [[wiki/ReAct-循环\|ReAct 循环：Agent 如何通过轨迹持续思考和行动]] | 理解 Agent 如何把模型、上下文和工具串成“想→做→看”的执行闭环。 | agent, react, trajectory, harness, tool-calling, context |
 | [[wiki/Rust 程序设计语言/Rust 入门：核心价值、开发工具与学习方法\|Rust 入门：核心价值、开发工具与学习方法]] | 理解 Rust 如何减少底层编程错误，认识常用工具，并掌握本书的学习方法。 | rust, memory-safety, systems-programming, cargo, learning-guide |
 | [[wiki/Rust 环境搭建与工具链\|Rust 环境搭建与工具链]] | Rust 安装四场景（Windows、GNU 免 VS、WSL2 容器、macOS）、rustup 镜像加速、自定义安装目录与容器编译踩坑 — 装环境或排查工具链问题时参考，详文见 sources/dev/rust.md | rust, installation, rustup, toolchain, cargo, docker, mirror, troubleshooting |
