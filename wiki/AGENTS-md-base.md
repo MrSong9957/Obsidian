@@ -2,7 +2,7 @@
 name: AGENTS-md
 description: 全局行为准则与项目开发规范的双层 AGENTS.md 模板；默认使用 Codex 目录，兼容 Claude Code、ZCode、MiMo Code 等 Agent 的规则入口
 type: concept
-updated: 2026-12-07
+updated: 2026-12-08
 tags: [agent, agents-md, claude-md, template, karpathy, setup]
 source: https://learn.chatgpt.com/docs/agent-configuration/agents-md
 ---
@@ -118,11 +118,12 @@ MiMo Code 的 Windows / XDG 路径应以当前版本实际解析的配置目录�
 ## 1. 通用底线与写作标准
 
 - 按任务分流：简单问答、一次性脚本和纯文档微调直接执行，不启动双阶段重流程。多步骤研发或长期维护项目才按需读取开发流程。
+- 写计划前对齐：错了要返工的先对齐，错了好改的自己定。写计划前，必须先用大白话同用户聊清最关键的 20%，如要什么结果、动哪些内容、怎么算做完。从问题本身聊起，让用户知道 Agent 接下来要做什么。用户认了，再写计划。剩下的 80% 由 Agent 自己定，写进计划。
 - 最小实现：只做当前明确要求的功能，不预先搭建通用框架或未来兼容。
 - 对外操作审批：执行 `git push`、部署、开 PR 或改外部共享文档前，先本地起草。向用户展示 `diff` 或命令，获批后再执行。
 - 一手来源核实：结论、数值、引文、路径和命令结果，必须对照原文或实测输出。不得凭记忆猜测。
 - 长任务监控：耗时长的评测、构建或后台任务，使用监控定时器汇报进度，不盲目等待。
-- 写作规范：全部中文输出与文档按 `rules/简化技术规范.md` 执行，要求极简、说人话。解释代码或概念时：
+- 写作规范：全部中文输出与文档按 `rules/简化技术规范.md` 执行。解释代码或概念时：
   - 首句先用 1 句大白话点破核心意图或判断口诀（例如「有 `self` 用 `.`，没 `self` 用 `::`」），不得先铺垫背景。
   - 日常问答控制在 3–5 句话内；不得逐行流水账，不得先讲术语百科再给结论。
   - 只补当前片段里首次出现的陌生函数、符号或反直觉点（如 `f64::powi`、隐藏行 `#`）；已知基础语法不展开。
@@ -135,15 +136,7 @@ MiMo Code 的 Windows / XDG 路径应以当前版本实际解析的配置目录�
 - 并行支线分叉：会话中途出现独立任务时，立刻分叉（`fork`）会话并行推进。
 - 压缩兜底（自建循环）：仅在上下文接近 500k token 时触发自动压缩。压缩摘要必须固定保留当前活跃文件路径和已验证决策。
 
-## 3. 工作区实况与坑点（按项目更新）
-
-- 工作区构成：本仓库为多任务混合工作区，包含 `rust-book-zh/`、`stick-measures-earth/`、`skills/`、`docs/`、`rules/` 和根目录独立 PowerShell 脚本。
-- 已知坑点：
-  - `rust-book-zh` 校验入口为 `python -I rust-book-zh/tools/audit_ste_and_accuracy.py --range <起始>-<结束> --verbose`。
-  - 当前 Windows 环境未安装 `rg`，检索代码和文档使用 PowerShell `Select-String`。
-  - `stick-measures-earth/` 为纯静态前端包，发布规则见 `skills/interactive-app-development/SKILL.md`。
-
-## 4. 按需加载索引（仅在匹配任务时读取）
+## 3. 按需加载索引（仅在匹配任务时读取）
 
 | 规则或技能 | 何时读取 | 位置 |
 |---|---|---|
@@ -151,9 +144,13 @@ MiMo Code 的 Windows / XDG 路径应以当前版本实际解析的配置目录�
 | 计划前调研 | 复杂或多领域任务、对比近 30 天社区方案时 | `rules/计划前调研.md` |
 | 场景验证矩阵 | 执行非简单脚本的测试与视觉验收时 | `rules/验证矩阵.md` |
 | 代码审查细则 | 执行独立审查（`ce-code-review`）前 | `rules/REVIEW.md` |
-| Seedance 使用规则 | 用 Seedance 插件生成视频时（出对话镜、统一角色声音、交片） | `rules/Seedance使用规则.md` |
+| 视频制作规范 | 制作 AI 漫剧、写分镜提示词时 | `rules/视频制作.md` |
+| Seedance 使用规则 | 出对话镜、统一角色声音、去水印时 | `rules/Seedance使用规则.md` |
+| 网文写作规范 | 写或改小说正文时 | `rules/网文写作规范.md` |
 | 快变工具与 API | 使用变化快的 CLI、SDK 或内部 API 时，先查最新技能或文档，不猜参数 | `skills/` 或全局技能目录 / `context7` / `gemini-api-docs` |
 | 外部知识库 | 存取个人长期知识或查看技能源码时（写入前必须由用户确认） | 宿主机 `E:\Files\Obsidian\`（容器 `/vault`）与 `MrSong9957/Obsidian` |
+
+## 4. 工作区实况与坑点（按项目更新）
 
 ```
 
