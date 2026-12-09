@@ -2,7 +2,7 @@
 name: AGENTS-md
 description: 全局行为准则与项目开发规范的双层 AGENTS.md 模板；默认使用 Codex 目录，兼容 Claude Code、ZCode、MiMo Code 等 Agent 的规则入口
 type: concept
-updated: 2026-12-08
+updated: 2026-12-09
 tags: [agent, agents-md, claude-md, template, karpathy, setup]
 source: https://learn.chatgpt.com/docs/agent-configuration/agents-md
 ---
@@ -147,6 +147,7 @@ MiMo Code 的 Windows / XDG 路径应以当前版本实际解析的配置目录�
 | 视频制作规范 | 制作 AI 漫剧、写分镜提示词时 | `rules/视频制作.md` |
 | Seedance 使用规则 | 出对话镜、统一角色声音、去水印时 | `rules/Seedance使用规则.md` |
 | 网文写作规范 | 写或改小说正文时 | `rules/网文写作规范.md` |
+| 纠正驱动学习 | 用户要求教他、带他练习一项技能时 | `rules/纠正驱动学习.md` |
 | 快变工具与 API | 使用变化快的 CLI、SDK 或内部 API 时，先查最新技能或文档，不猜参数 | `skills/` 或全局技能目录 / `context7` / `gemini-api-docs` |
 | 外部知识库 | 存取个人长期知识或查看技能源码时（写入前必须由用户确认） | 宿主机 `E:\Files\Obsidian\`（容器 `/vault`）与 `MrSong9957/Obsidian` |
 
