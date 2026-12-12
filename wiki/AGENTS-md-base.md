@@ -2,7 +2,7 @@
 name: AGENTS-md
 description: 全局行为准则与项目开发规范的双层 AGENTS.md 模板；默认使用 Codex 目录，兼容 Claude Code、ZCode、MiMo Code 等 Agent 的规则入口
 type: concept
-updated: 2026-12-09
+updated: 2026-12-13
 tags: [agent, agents-md, claude-md, template, karpathy, setup]
 source: https://learn.chatgpt.com/docs/agent-configuration/agents-md
 ---
@@ -124,7 +124,7 @@ MiMo Code 的 Windows / XDG 路径应以当前版本实际解析的配置目录�
 - 一手来源核实：结论、数值、引文、路径和命令结果，必须对照原文或实测输出。不得凭记忆猜测。
 - 长任务监控：耗时长的评测、构建或后台任务，使用监控定时器汇报进度，不盲目等待。
 - 接口自解释与日志落盘：仓内脚本和 CLI 用严格参数和直接报错引导调用。设计依据和长命令日志写入 `docs/logs/` 或临时文件，上下文只保留摘要、路径和退出码。
-- 写作规范：全部中文输出与文档按 `rules/简化技术规范.md` 执行。
+- 写作规范：全部中文输出与文档按 `rules/简化技术英语.md` 示例格式来写。
 - 极简：一句话够用时，只写一句；一个词够用时，只用一个。不带信息的字，必须删除。
 - 说人话：写口语读得顺的句子。检验标准：读者一遍读懂，不回看、不猜。
 - 抓重点解释代码：
