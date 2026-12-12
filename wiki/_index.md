@@ -1,6 +1,6 @@
 ---
 type: index
-updated: 2026-12-08
+updated: 2026-12-13
 ---
 
 # Wiki 索引
@@ -98,6 +98,7 @@ updated: 2026-12-08
 | [[wiki/上下文嵌入与近似向量检索\|上下文嵌入与近似向量检索]] | 理解词向量如何随语境变化，以及 Annoy、HNSW 怎样加快向量查找。 | embeddings, word2vec, bert, bge-m3, ann, annoy, hnsw |
 | [[wiki/上下文工程\|上下文工程：决定 Agent 每一步能看到什么]] | 解释为什么 Agent 能力高度依赖上下文，以及 Harness 如何为每次模型调用重建有效信息。 | agent, context-engineering, harness, react, llm |
 | [[wiki/上下文管理：分层压缩、信息保留与子 Agent 隔离\|上下文管理：分层压缩、信息保留与子 Agent 隔离]] | 理解如何按信息价值选择处理方式，保住关键决策，并减少主上下文中的中间材料。 | ai-agent, context-engineering, context-compression, subagents, information-management |
+| [[wiki/为什么你学了那么久却毫无长进？因为你不敢让自己看起来像个傻瓜\|为什么你学了那么久却毫无长进？因为你不敢让自己看起来像个傻瓜]] | 学习速度取决于被纠正的速度：作者中文版全文，供查阅原文和 7 条行动清单 | learning, correction, feedback, practice, full-text |
 | [[wiki/从Prompt到Graph\|从 Prompt 到 Graph：Agent 工程关注范围如何逐层扩大]] | 理解 AI 工程如何从优化提示词，演进到管理 Agent 循环、长期自治和执行图。 | agent, prompt-engineering, context-engineering, harness, loop-engineering, graph-engineering |
 | [[wiki/从零实现Agent\|从零实现Agent]] | 按 34 步迭代表从零实现终端编程 Agent——能聊天、会用工具、能改代码、稳定持续工作、可扩展发布（Rust，... | agent, coding-agent, rust, roadmap, tool-calling, codex, deepseek-harness |
 | [[wiki/假说驱动：先给答案再验证，而不是先收集全部信息\|假说驱动：先给答案再验证，而不是先收集全部信息]] | 用三步把模糊难题变成可验证的猜想，靠优先证伪快速逼近真相 | hypothesis-driven, problem-solving, decision-making, verification, consulting |
