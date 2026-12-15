@@ -1,5 +1,5 @@
 ---
-name: ste
+name: ste-zh
 description: >
   Make the agent report results to the user by the ASD-STE100 (Simplified
   Technical English) principles, in Chinese: key information first, one word one

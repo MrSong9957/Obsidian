@@ -249,7 +249,7 @@ ln -sf "$VAULT_PATH/MEMORY.md" MEMORY.md
 ln -sf "$VAULT_PATH/README.md" README.md
 ln -sf "$VAULT_PATH/wiki" wiki
 ln -sf "$VAULT_PATH/sources" sources
-ln -sf "$VAULT_PATH/skills" skills
+ln -sf "$VAULT_PATH/.agents/skills" skills
 ln -sf "$VAULT_PATH/templates" templates
 ```
 

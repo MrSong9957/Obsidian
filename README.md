@@ -22,7 +22,7 @@ obsidian/
 ├── mcp/                             # wiki-query MCP server（Rust）
 ├── rules/                           # 项目规则复制源（初始化时复制到目标项目）
 ├── scripts/                         # 运维脚本（git-token-check.sh）
-├── skills/                          # 技能定义（5 个）
+├── .agents/                         # 技能定义（.agents/skills/，18 个）
 └── templates/                       # 页面模板（4 个）
 ```
 
@@ -86,15 +86,30 @@ obsidian/
 
 ---
 
-## 技能（skills/）
+## 技能（.agents/skills/）
+
+每个技能一个文件夹，入口是 `.agents/skills/<技能名>/SKILL.md`。点开头的目录 Obsidian 不显示，用文件管理器或编辑器打开。
 
 | 技能 | 用途 |
 |------|------|
-| [[skills/agent-builder/SKILL.md\|agent-builder]] | 构建 AI Agent |
-| [[skills/auto-optimize/SKILL.md\|auto-optimize]] | 自动优化技能 |
-| [[skills/comprehensive-testing/SKILL.md\|comprehensive-testing]] | 系统性回归强化测试 |
-| [[skills/playwright-cli/SKILL.md\|playwright-cli]] | 浏览器自动化测试 |
-| [[skills/skill-creator/SKILL.md\|skill-creator]] | 创建与优化技能 |
+| agent-builder | 构建 AI Agent |
+| auto-optimize | 自动优化技能 |
+| comprehensive-testing | 系统性回归强化测试 |
+| playwright-cli | 浏览器自动化测试 |
+| skill-creator | 创建与优化技能 |
+| ste-zh | 按 ASD-STE100 原则用中文汇报，只在明确激活时用 |
+| ub-mode | 写和改代码时遵循精简原则，用 `/ub-mode` 调用 |
+| byted-ark-seedance-pe | 分析和优化 Seedance 原始提示词 |
+| byted-sol-seedance-prompt | 写 Seedance 2.0 视频提示词 |
+| character-acting | 写实人物表演的逐镜指导和提示词 |
+| comic-drama-master | 漫剧制作全流程：剧本、角色、分镜、出片 |
+| kungfu-fight-prompt | 一对二功夫打斗提示词 |
+| novel-to-script | 小说改编成剧本 |
+| opening-retention | 短剧和漫剧的开场、冲突和集尾钩子 |
+| particle-effects | 粒子特效的设计和描写 |
+| safety-copyright-check | 媒体生成的安全和版权被拦时的诊断 |
+| scene-multi-angle | 场景的补充机位 |
+| xuanhuan-fight-scene | 玄幻漫剧武打片段 |
 
 ---
 

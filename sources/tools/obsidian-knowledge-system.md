@@ -58,7 +58,7 @@ note-obsidian:    depends: [obsidian-remember]
   ├── README.md
   ├── sources/
   ├── wiki/
-  ├── skills/
+  ├── .agents/skills/
   └── templates/
   ```
 
@@ -279,7 +279,7 @@ MEMORY_DIR=$(dirname "$(find /home/app/.claude/projects -name "memory" -type d 2
 | `README.md` | `$VAULT_PATH/README.md` | 知识库导航 |
 | `wiki/` | `$VAULT_PATH/wiki/` | Wiki 知识文档 |
 | `sources/` | `$VAULT_PATH/sources/` | 原始资料 |
-| `skills/` | `$VAULT_PATH/skills/` | 技能目录 |
+| `skills/` | `$VAULT_PATH/.agents/skills/` | 技能目录 |
 | `templates/` | `$VAULT_PATH/templates/` | 模板 |
 
 **只链接 vault 中实际存在的目录和文件**，不创建不存在的链接。
