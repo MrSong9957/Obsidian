@@ -8,12 +8,11 @@ metadata:
 
 # Seedance PE - 原始视频提示词优化技能
 
-> **本工作区加的说明（2026-12-15，不是官方原文）**
+> **本工作区加的说明（2026-12-16 改，不是官方原文）**
 >
 > - 来源：字节跳动官方仓库 `bytedance/agentkit-samples` 的 `skills/byted-ark-seedance-pe`，提交 `2aa4664`，Apache-2.0 协议（同目录 `LICENSE`）。除本段外，正文和 `references/` 的 6 份文件没有改动。
 > - 这份技能按 Seedance 2.0 写。文中的时长和参数以 ZCode 的 Seedance 插件为准（2026-12-15 实测单次 4 到 30 秒）。
-> - 用途：写提示词的参考，用的时候直接读本文件和 `references/`。正文里「每次优化前必须重读六个文档」是它自带的工作流程，在本工作区当参考资料用，不必每次重读。
-> - 本工作区最相关的两份：`references/seedance-2-troubleshooting-guide.md`（参考生视频常见问题：主体定义、时序表达、人物 ID 漂移、字幕水印、风格漂移）和 `references/typical-effect-cases.md`（效果类问题调优案例）。
+> - 用途：视频提示词提交被拒、改词以后还不通过时查它。最相关的是 `references/seedance-2-troubleshooting-guide.md`（参考生视频常见问题：主体定义、时序表达、人物 ID 漂移、字幕水印、风格漂移）和 `references/typical-effect-cases.md`（效果类问题调优案例）。正文里「每次优化前必须重读六个文档」是它自带的工作流程，在本工作区不必每次重读。
 > - 同一个仓库的另一个技能在 `.agents/skills/byted-sol-seedance-prompt/`。
 
 ## 核心功能

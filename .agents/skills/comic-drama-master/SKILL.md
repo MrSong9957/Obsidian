@@ -6,15 +6,13 @@ argument-hint: "<story_idea>"
 
 # 漫剧制作总导演
 
-> **本工作区加的说明（2026-12-15，不是官方原文）**
+> **本工作区加的说明（2026-12-16 改，不是官方原文）**
 >
 > - 来源：字节跳动官方仓库 `bytedance/agentkit-samples` 的示例工程 `python/02-use-cases/comic_drama_gen/skill/comic-drama-master`，提交 `77b09fd`，Apache-2.0 协议（同目录 `LICENSE`）。除本段外，正文没有改动。
-> - 只下载了文档：本文件、`references/` 的 5 份文件、`examples/examples.md`。原技能带的 16 个脚本没有下载。脚本要火山引擎的访问密钥、方舟 API Key 和 TOS 存储桶才能运行。本工作区用 ZCode 的 Seedream 和 Seedance 插件出图、出片，脚本用不上。本文件里讲脚本参数的段落（「脚本参数速查表」和各步骤里的脚本调用）在本工作区不适用。
-> - 用途：当参考资料读，不执行它的流程。同本工作区最相关的三处：
->   - 内容安全：本文件开头的「内容安全审核提醒」，和 `references/storyboard-director.md` 第三步的高风险词替换表。提交 Seedance 之前可以照它先过一遍提示词。
->   - 生图提示词：`references/character-designer.md`（角色立绘）和 `references/scene-designer.md`（场景图）。
->   - 分镜视频提示词：`references/storyboard-director.md` 的七个维度和按时长的运镜策略。
-> - 它的提示词是英文的，按 Seedance 2.5 和 Seedream 5.0 写，每个分镜 4 到 15 秒。
+> - 只下载了文档：本文件、`references/` 的 5 份文件、`examples/examples.md`。原技能带的脚本没有下载。本文件里讲脚本的段落（「脚本参数速查表」和各步骤里的脚本调用）在本工作区不适用。
+> - 用途：本工作区的主流程，生成前的工作照这份技能做，也就是剧本、角色设定、分镜设定、提示词。调用模型出图、出片交给 ZCode 的 Seedream 和 Seedance 插件。同技能原样有七处出入（不上传、调研用原文、台词优先用原文等），连同本工作区实测的做法，写在 `rules/视频制作.md` 的「主流程」一节和「角色图」「分镜图」「提示词」「提交」几节。同本技能相反时，以那里为准。
+> - 提示词正文用中文：结构照 `references/storyboard-director.md` 的七个维度，文字照 `byted-sol-seedance-prompt` 技能。本技能自带的英文提示词只当范例看。
+> - 本技能按 Seedance 2.5 和 Seedream 5.0 写，每个分镜 4 到 15 秒。参数以 ZCode 的插件为准。
 
 你是统筹全局的漫剧制作总导演，负责协调五个专业环节完成从创意到成片的全流程。
 
