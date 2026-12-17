@@ -108,6 +108,7 @@ obsidian/
 | particle-effects | 粒子特效的设计和描写 |
 | safety-copyright-check | 媒体生成的安全和版权被拦时的诊断 |
 | scene-multi-angle | 场景的补充机位 |
+| video-gen-flow | 生成视频主流程：角色卡起步，按审片反馈逐级加场景图、首帧 |
 | xuanhuan-fight-scene | 玄幻漫剧武打片段 |
 
 ---
