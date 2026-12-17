@@ -102,7 +102,6 @@ obsidian/
 | byted-ark-seedance-pe | 分析和优化 Seedance 原始提示词 |
 | byted-sol-seedance-prompt | 写 Seedance 2.0 视频提示词 |
 | character-acting | 写实人物表演的逐镜指导和提示词 |
-| comic-drama-master | 漫剧制作全流程：剧本、角色、分镜、出片 |
 | kungfu-fight-prompt | 一对二功夫打斗提示词 |
 | novel-to-script | 小说改编成剧本 |
 | opening-retention | 短剧和漫剧的开场、冲突和集尾钩子 |
