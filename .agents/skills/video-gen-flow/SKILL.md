@@ -35,7 +35,7 @@ description: 生成视频的主流程技能。用户要生成视频、出片、�
 
 ### 4. 出片
 
-Seedance 插件，挂角色卡净版，16:9、`generate_audio: true`，`duration` 填本条秒数，`output_path` 传任务目录的 `videos/`。提交失败换 HappyHorse 插件（单次 3–15 秒，超了再拆；上游只取前 2500 个中文字符）。被拒时先改提示词里的高风险词再提交，还不通查 `.agents/skills/byted-ark-seedance-pe/references/seedance-2-troubleshooting-guide.md`；版权或相似度被拦调 `safety-copyright-check`。参数细则照 `AGENTS.md`「插件参数与坑点」。
+Seedance 插件，挂角色卡净版，16:9、`generate_audio: true`，`duration` 填本条秒数，`output_path` 传任务目录的 `videos/`。提交失败换 HappyHorse 插件（单次 3–15 秒，超了再拆；上游只取前 2500 个中文字符）。被拒时先改提示词里的高风险词再提交，还不通查 `.agents/skills/byted-ark-seedance-pe/references/seedance-2-troubleshooting-guide.md`；版权或相似度被拦调 `safety-copyright-check`。参数细则照 `rules/视频制作.md`「插件参数与坑点」。
 
 多条时先出一条，用户认了再出其余。每次生成记一行 `docs/抽卡台账.md`。
 
