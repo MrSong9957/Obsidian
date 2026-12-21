@@ -16,6 +16,7 @@ updated: 2026-12-21
 | [[wiki/90%的人都在犯的5个学习误区，正在拖垮你的努力\|90%的人都在犯的5个学习误区，正在拖垮你的努力]] | 90%的人在犯的5个学习错误，每个都违背大脑底层规律 | learning-myths, mistake-analysis, first-principles, study-habits, brain-science |
 | [[wiki/AGENTS-md-base\|AGENTS-md]] | 全局行为准则与项目开发规范的双层 AGENTS.md 模板；默认使用 Codex 目录，兼容 Claude Cod... | agent, agents-md, claude-md, template, karpathy, setup |
 | [[wiki/AGENTS.md 精简原则\|AGENTS.md 精简原则]] | Philipp Schmid 针对 Gemini 4 Neon 总结的 5 条上下文工程精简原则 — 精简全局/项目规则、精简工具 Schema 与按需加载技能时参考 | agents-md, context-engineering, gemini, agent-skills, prompt-engineering, tool-calling |
+| [[wiki/AI 代码五层质量保障体系\|AI 代码五层质量保障体系]] | Grok Bot 团队 Lauren Tan（poteto）的 AI 编码质量保障体系 — 设计 AI 护栏、静态检查、自动验证与评审分级时参考 | ai-coding, code-quality, harness, verification, static-analysis, code-review, pstack |
 | [[wiki/AI 电影感\|AI 电影感]] | AI 绘图与视频生成中的镜头、构图、布光、色彩与版面控制指南 — 编写画面提示词或用代码排版时参考 | ai, prompt-engineering, cinematography, composition, lighting, color-theory, visual-design |
 | [[wiki/AI-Agent-的最小结构\|AI Agent 的最小结构：Model、Context、Tools 与 Environment]] | 理解现代 Agent 由什么组成，以及 Agent 与外部环境之间如何形成行动闭环。 | agent, llm, context, tools, harness, environment |
 | [[wiki/AI时代知识管理防御体系与核心书单\|AI时代知识管理防御体系与核心书单]] | 构建“信源过滤-深度加工-输出验证”三层防线抵御AI噪声，并附6本搭建底层认知结构的必读书单及适用场景 | pkm, ai-era, information-defense, book-list, cognitive-framework, anti-algorithm-bias, engineering-thinking |
