@@ -15,7 +15,16 @@ fn main() {
     }
 
     match args[1].as_str() {
-        "sync" => sync::run(),
+        "sync" => {
+            let report = sync::run_with_scope("incremental");
+            println!(
+                "Scan complete: {} files found, {} updated, {} pruned, {} failed, {} similar pairs (scope={})",
+                report.synced, report.updated, report.pruned, report.failed, report.dedupe_report.len(), report.scope
+            );
+            if report.failed != 0 {
+                std::process::exit(1);
+            }
+        }
         "serve" => {
             // tokio runtime 运行 async MCP server(阻塞直到连接关闭)
             let rt = tokio::runtime::Runtime::new().expect("failed to create tokio runtime");

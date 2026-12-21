@@ -314,6 +314,34 @@ fn refusal_output_guides_without_absolute_path() {
         "CLI 汇总必须暴露整体失败,stdout: {}",
         stdout
     );
+    assert!(
+        !out.status.success(),
+        "CLI sync 失败(failed=-1)时退出码应非零,实际: {:?}",
+        out.status
+    );
+}
+
+#[test]
+fn explicit_wiki_vault_root_allows_sync_from_different_cwd() {
+    let _guard = GLOBAL_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    let original_dir = std::env::current_dir().unwrap();
+
+    let vault = tempfile::tempdir().unwrap();
+    let other_cwd = tempfile::tempdir().unwrap();
+    write_files(vault.path(), &["wiki/a.md", "sources/dev/b.md"]);
+    std::env::remove_var("WIKI_DB_PATH");
+    std::env::set_var("WIKI_VAULT_ROOT", vault.path().to_str().unwrap());
+    std::env::set_current_dir(other_cwd.path()).unwrap();
+
+    let report = wiki_query::sync::run_with_scope("incremental");
+    assert_eq!(report.failed, 0, "显式设置 WIKI_VAULT_ROOT 时应允许异地 cwd 同步");
+    assert_eq!(report.synced, 2);
+    let db = vault.path().join("db").join("wiki.db");
+    assert_eq!(doc_paths(&db), vec!["sources/dev/b.md", "wiki/a.md"]);
+    assert!(!other_cwd.path().join("db").exists(), "不应在无关 cwd 下建库");
+
+    std::env::remove_var("WIKI_VAULT_ROOT");
+    teardown(&original_dir);
 }
 
 // ============================================================

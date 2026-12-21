@@ -623,3 +623,26 @@ fn serve_startup_warning_does_not_leak_absolute_path() {
         stderr
     );
 }
+
+#[test]
+fn wiki_check_scope_normalizes_backslash_and_dot_slash_scope_dir() {
+    let (init, notif) = mcp_handshake();
+    let call1 = r#"{"jsonrpc":"2.0","id":90,"method":"tools/call","params":{"name":"wiki_check_scope","arguments":{"path":"wiki\\a.md"}}}"#;
+    let call2 = r#"{"jsonrpc":"2.0","id":91,"method":"tools/call","params":{"name":"wiki_check_scope","arguments":{"path":"./sources/dev/b.md"}}}"#;
+    let stdout = run_mcp_session(&[init, notif, call1, call2]);
+    assert!(stdout.contains(r#"\"scope_dir\": \"wiki\""#), "反斜杠路径应判定为 wiki 而非 templates,实际: {}", stdout);
+    assert!(stdout.contains(r#"\"scope_dir\": \"sources\""#), "./sources 路径应判定为 sources 而非 templates,实际: {}", stdout);
+}
+
+#[test]
+fn wiki_sync_refusal_sets_is_error_true() {
+    let (init, notif) = mcp_handshake();
+    let call = r#"{"jsonrpc":"2.0","id":92,"method":"tools/call","params":{"name":"wiki_sync","arguments":{}}}"#;
+    let stdout = run_mcp_session(&[init, notif, call]);
+    assert!(stdout.contains(r#"\"failed\": -1"#));
+    assert!(
+        stdout.contains(r#""isError":true"#),
+        "failed=-1 时 MCP 响应应设置 isError=true,实际: {}",
+        stdout
+    );
+}

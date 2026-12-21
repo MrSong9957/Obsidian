@@ -12,6 +12,9 @@ pub struct SearchResult {
     /// wiki_search 工具输出前会清空(对 agent 是噪声),内部排序用。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub score: Option<f64>,
+    /// 正文命中片段(仅 wiki_search FTS5 检索填充,wiki_list 为 None)。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snippet: Option<String>,
 }
 
 /// 一对相似文档(查重报告的单条)。find_similar 返回 Vec<SimilarPair>。

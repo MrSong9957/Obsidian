@@ -268,3 +268,80 @@ fn list_limit_zero_and_negative_boundary_contract() {
     assert_eq!(negative.len(), 3, "负数 limit 应视为无上限返回全部");
     teardown(&original_dir);
 }
+
+#[test]
+fn search_ranks_name_match_above_content_only_and_returns_snippet() {
+    let _guard = GLOBAL_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    let original_dir = std::env::current_dir().unwrap();
+    let (_dir, _db) = setup_filled_vault();
+
+    fs::write(
+        "wiki/body-only.md",
+        "---\nname: 其他主题\ndescription: 无关描述\ntype: concept\nupdated: 2026-09-22\ntags: other\n---\n\n这里提到了 量子纠缠 这个词一次。",
+    )
+    .unwrap();
+    fs::write(
+        "wiki/title-hit.md",
+        "---\nname: 量子纠缠\ndescription: 核心概念\ntype: concept\nupdated: 2026-09-22\ntags: physics\n---\n\n量子纠缠的基础介绍。",
+    )
+    .unwrap();
+    wiki_query::sync::run_with_scope("incremental");
+
+    let results = wiki_query::core::search("量子纠缠").unwrap();
+    assert_eq!(results.len(), 2, "两篇文档都应命中");
+    assert_eq!(
+        results[0].path.replace('\\', "/"),
+        "wiki/title-hit.md",
+        "加权 BM25 下标题命中应排在仅正文命中之前,实际: {:?}",
+        paths_of(&results)
+    );
+    let snippet = results[0].snippet.as_deref().unwrap_or("");
+    assert!(
+        snippet.contains("量子") && snippet.contains("纠缠"),
+        "search 结果应携带含命中词的 snippet,实际: {:?}",
+        results[0].snippet
+    );
+    teardown(&original_dir);
+}
+
+#[test]
+fn list_escapes_like_wildcards_in_tag_and_dir() {
+    let _guard = GLOBAL_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    let original_dir = std::env::current_dir().unwrap();
+    let (_dir, _db) = setup_filled_vault();
+
+    fs::write(
+        "wiki/literal_score.md",
+        "---\nname: 下划线标签\ndescription: d\ntype: concept\nupdated: 2026-09-22\ntags: 100%_done\n---\n\nbody",
+    )
+    .unwrap();
+    fs::write(
+        "wiki/other_score.md",
+        "---\nname: 普通标签\ndescription: d\ntype: concept\nupdated: 2026-09-22\ntags: 1000Xdone\n---\n\nbody",
+    )
+    .unwrap();
+    wiki_query::sync::run_with_scope("incremental");
+
+    let by_tag = wiki_query::core::list(&wiki_query::core::ListFilter {
+        tag: Some("%_".into()),
+        ..Default::default()
+    })
+    .unwrap();
+    assert_eq!(
+        paths_of(&by_tag),
+        vec!["wiki/literal_score.md"],
+        "tag 中的 % 与 _ 应按字面量匹配,不应变成通配符"
+    );
+
+    let by_dir = wiki_query::core::list(&wiki_query::core::ListFilter {
+        dir: Some("wiki/literal_".into()),
+        ..Default::default()
+    })
+    .unwrap();
+    assert_eq!(
+        paths_of(&by_dir),
+        vec!["wiki/literal_score.md"],
+        "dir 中的 _ 应按字面量匹配"
+    );
+    teardown(&original_dir);
+}

@@ -3,13 +3,26 @@ use std::path::Path;
 
 const DEFAULT_DB_PATH: &str = "db/wiki.db";
 
-/// 返回当前 DB 路径。优先 WIKI_DB_PATH 环境变量,否则默认 db/wiki.db。
+/// 返回当前 DB 路径。优先级:WIKI_DB_PATH > <WIKI_VAULT_ROOT>/db/wiki.db > 默认 db/wiki.db。
 ///
 /// 注意:env 在集成测试(tests/ 独立 crate)和生产都生效。init() 会在
 /// 使用非默认路径时打 stderr 日志,避免生产误设 WIKI_DB_PATH 静默指向错误库
 /// (review Important-4)。
 pub fn db_path() -> String {
-    std::env::var("WIKI_DB_PATH").unwrap_or_else(|_| DEFAULT_DB_PATH.to_string())
+    if let Ok(p) = std::env::var("WIKI_DB_PATH") {
+        if !p.trim().is_empty() {
+            return p;
+        }
+    }
+    if let Ok(root) = std::env::var("WIKI_VAULT_ROOT") {
+        if !root.trim().is_empty() {
+            return Path::new(&root)
+                .join(DEFAULT_DB_PATH)
+                .to_string_lossy()
+                .to_string();
+        }
+    }
+    DEFAULT_DB_PATH.to_string()
 }
 
 pub fn init() -> Result<Connection> {
@@ -18,8 +31,11 @@ pub fn init() -> Result<Connection> {
     if path != DEFAULT_DB_PATH {
         eprintln!("[wiki-query] 使用非默认 DB 路径: {}", path);
     }
-    let db_dir = Path::new(&path).parent().unwrap_or(Path::new("."));
-    std::fs::create_dir_all(db_dir).ok();
+    if let Some(db_dir) = Path::new(&path).parent() {
+        if !db_dir.as_os_str().is_empty() {
+            std::fs::create_dir_all(db_dir).ok();
+        }
+    }
 
     let conn = Connection::open(&path)?;
 

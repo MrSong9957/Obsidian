@@ -80,7 +80,7 @@ mcp/wiki-query/wiki-query.exe sync
 
 | 工具 | 一句话 | 你什么时候会用到 |
 |------|--------|-----------------|
-| `wiki_search` | 搜关键词，返回最相关的 10 篇文档 | 你问 AI 一个知识问题，它帮你翻 |
+| `wiki_search` | 搜关键词，按加权 BM25 返回最相关的 10 篇文档元数据与短命中片段 `snippet` | 你问 AI 一个知识问题，它帮你翻 |
 | `wiki_list` | 按标签/类型/目录列出文档清单 | 你让 AI 列出某类全部文档 |
 | `wiki_sync` | 更新索引 + 检查有没有重复文档 | AI 刚写了新文档，或者你说"去重一下" |
 | `wiki_get_project_rules` | 教 AI 怎么用 wiki-query | AI 第一次接入时，或你说"接入一下 wiki-query" |
@@ -375,9 +375,11 @@ mcp/wiki-query/wiki-query.exe sync
 ```
 
 - **传输方式**：本地 stdio（AI 和 wiki-query 通过管道对话，不走网络）
-- **存储**：SQLite 数据库（`db/wiki.db`），可随时从 Markdown 重建
-- **分词**：用 jieba 做中文分词，搜"记忆"能命中"记忆系统"
-- **查重**：用候选文档的 name 做 FTS5 查询，在全库中找 BM25 分数 ≤ -2.0 的相似文档
+- **存储**：SQLite 数据库（优先 `WIKI_DB_PATH`，其次 `<WIKI_VAULT_ROOT>/db/wiki.db`，默认 `db/wiki.db`），可随时从 Markdown 重建
+- **扫描范围**：仅扫描 `wiki/` 和 `sources/`，跳过隐藏目录/文件与 `claude-code-system-prompts`
+- **分词与检索**：用 jieba 做中文分词（`cut_for_search`），搜"记忆"能命中"记忆系统"；`wiki_search` 按加权 BM25 排序（`name=5, description=3, tags=3, content=1, path/type=0`）并附短 `snippet`
+- **查重**：用候选文档的 `name` 分词去停用词后构造 `OR` 查询，限定在 `{name description tags}` 列做加权 BM25 匹配，筛选相对自匹配分数比例 `score / self_score >= 0.55` 的相似文档
+- **失败信号**：边界拒绝或库不可用时，MCP `wiki_sync` 返回 `isError: true`；CLI `wiki-query sync` 在 `failed != 0` 时返回退出码 `1`
 
 ---
 

@@ -434,4 +434,94 @@ mod scope_tests {
         assert!(!is_in_wiki_scope("wiki2/a.md"), "wiki2 不是 wiki 前缀");
         assert!(!is_in_wiki_scope("sources-dev/a.md"), "sources-dev 不是 sources 前缀");
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn strip_vault_root_case_insensitive_on_windows() {
+        let rel = strip_vault_root(r"d:\Files\Obsidian\wiki\a.md", r"D:\Files\Obsidian");
+        assert_eq!(rel, "wiki/a.md");
+        assert!(is_in_wiki_scope(&rel));
+    }
+}
+
+mod scan_whitelist_tests {
+    use super::*;
+
+    #[test]
+    fn sync_only_scans_wiki_and_sources_and_skips_system_prompts() {
+        let _guard = GLOBAL_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let vault_dir = setup_temp_db();
+        let vault = vault_dir.path();
+        let db_path = vault.join("db").join("wiki.db");
+        fs::create_dir_all(db_path.parent().unwrap()).unwrap();
+
+        let md = "---\nname: 测试\ndescription: d\ntype: concept\nupdated: 2026-12-21\ntags: t\n---\n\n正文";
+        for rel in [
+            "wiki/keep.md",
+            "sources/dev/keep2.md",
+            "sources/claude-code/claude-code-system-prompts/noise.md",
+            "docs/noise.md",
+            "rules/noise.md",
+            "README.md",
+        ] {
+            let p = vault.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, md).unwrap();
+        }
+
+        let original_dir = std::env::current_dir().unwrap();
+        std::env::set_current_dir(vault).unwrap();
+        std::env::set_var("WIKI_DB_PATH", db_path.to_str().unwrap());
+
+        let report = wiki_query::sync::run_with_scope("incremental");
+        assert_eq!(report.synced, 2, "应只扫描 wiki/ 与 sources/ 且跳过 system-prompts: {:?}", report);
+        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        let mut paths: Vec<String> = conn
+            .prepare("SELECT path FROM documents ORDER BY path")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect();
+        paths.sort();
+        assert_eq!(paths, vec!["sources/dev/keep2.md", "wiki/keep.md"]);
+
+        std::env::set_current_dir(original_dir).unwrap();
+        std::env::remove_var("WIKI_DB_PATH");
+    }
+
+    #[test]
+    fn dedupe_matches_similar_long_titles_with_or_query() {
+        let _guard = GLOBAL_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let vault_dir = setup_temp_db();
+        let vault = vault_dir.path();
+        let db_path = vault.join("db").join("wiki.db");
+        fs::create_dir_all(db_path.parent().unwrap()).unwrap();
+        fs::create_dir_all(vault.join("wiki")).unwrap();
+
+        fs::write(
+            vault.join("wiki/a.md"),
+            "---\nname: 如何设计一个记忆系统的架构指南\ndescription: 记忆系统架构\ntype: concept\nupdated: 2026-12-21\ntags: memory\n---\n\n正文甲",
+        )
+        .unwrap();
+        fs::write(
+            vault.join("wiki/b.md"),
+            "---\nname: 记忆系统架构设计总结\ndescription: 记忆系统设计\ntype: concept\nupdated: 2026-12-21\ntags: memory\n---\n\n正文乙",
+        )
+        .unwrap();
+
+        let original_dir = std::env::current_dir().unwrap();
+        std::env::set_current_dir(vault).unwrap();
+        std::env::set_var("WIKI_DB_PATH", db_path.to_str().unwrap());
+
+        let report = wiki_query::sync::run_with_scope("full");
+        assert!(
+            !report.dedupe_report.is_empty(),
+            "OR + 去停用词查重应命中措辞略有差异的同主题标题,实际: {:?}",
+            report.dedupe_report
+        );
+
+        std::env::set_current_dir(original_dir).unwrap();
+        std::env::remove_var("WIKI_DB_PATH");
+    }
 }

@@ -2,21 +2,21 @@
 name: wiki-query MCP 部署
 description: wiki-query MCP server 安装/配置/跨平台分发速查与踩坑 — 接入 wiki-query MCP、排查连接问题、发布新版本时参考
 type: concept
-updated: 2026-06-25
+updated: 2026-12-21
 tags: wiki-query, mcp, deploy, github-actions, rust, cross-platform, release
 source: "[[sources/projects/wiki-query-deploy-references]]"
 ---
 
 # wiki-query MCP 部署
 
-自研 Rust MCP server，为本 Obsidian 知识库提供 FTS5 检索（5 个工具：`wiki_search` / `wiki_list` / `wiki_sync` / `wiki_get_project_rules` / `wiki_check_scope`）。源码 `db/wiki-query/`。
+自研 Rust MCP server，为本 Obsidian 知识库提供 FTS5 检索（5 个工具：`wiki_search` / `wiki_list` / `wiki_sync` / `wiki_get_project_rules` / `wiki_check_scope`）。源码 `mcp/wiki-query/`。
 
 ## 安装（给使用者）
 
-详见 `db/wiki-query/README.md`。两种方式：
+详见 `mcp/wiki-query/README.md`。两种方式：
 
-- **推荐**：从 [Releases](https://github.com/MrSong9957/Obsidian/releases) 下载对应平台二进制，放到 `db/wiki-query/wiki-query[.exe]`
-- **自己编译**：`bash db/wiki-query/build.sh`（需 Rust）
+- **推荐**：从 [Releases](https://github.com/MrSong9957/Obsidian/releases) 下载对应平台二进制，放到 `mcp/wiki-query/wiki-query[.exe]`
+- **自己编译**：`bash mcp/wiki-query/build.sh`（需 Rust）
 
 ## MCP 配置位置（不同工具读不同文件）
 
@@ -25,7 +25,7 @@ source: "[[sources/projects/wiki-query-deploy-references]]"
 | Claude Code | 项目根 `.mcp.json` | `mcpServers` | `E:\Files\Obsidian\.mcp.json` |
 | ZCode | `~/.zcode/cli/config.json`（用户级） | `mcp.servers` | `C:\Users\<user>\.zcode\cli\config.json` |
 
-两者 command 都指向 `db/wiki-query/wiki-query.exe`，args 为 `["serve"]`，env 设 `WIKI_VAULT_ROOT`。
+两者 command 在 Windows 无 Git Bash 时可直接指向 `mcp/wiki-query/wiki-query.exe`（args `["serve"]` + env `WIKI_VAULT_ROOT`）；仓库根 `.mcp.json` 当前统一用 `bash mcp/wiki-query/serve.sh`（跨平台相对路径）。
 
 ## 踩坑速查
 
@@ -33,7 +33,7 @@ source: "[[sources/projects/wiki-query-deploy-references]]"
 
 - 禁止：直接 `cargo clean` 而不检查 MCP 配置指向哪
   - 原因：`.mcp.json` 的 command 若指向 `target/release/wiki-query.exe`，clean 会删掉它，MCP server 启动失败
-  - 替代：先把 exe 挪出 `target/` 到 `db/wiki-query/wiki-query.exe`（已解耦），或清理前 `grep command .mcp.json` 确认
+  - 替代：先把 exe 挪出 `target/` 到 `mcp/wiki-query/wiki-query.exe`（已解耦），或清理前 `grep command .mcp.json` 确认
 
 ← [[sources/projects/wiki-query-deploy-references.md]] L17-32
 
@@ -54,11 +54,11 @@ source: "[[sources/projects/wiki-query-deploy-references]]"
 
 ← [[sources/projects/wiki-query-deploy-references.md]] L34-47
 
-### sync CLI 扫描根是 cwd，不是 WIKI_VAULT_ROOT
+### sync CLI 扫描根曾写死 cwd（已于 2026-12-21 修复）
 
-- `src/sync.rs:79` 写死 `Path::new(".")`，CLI sync 模式用当前工作目录扫描，与 serve 模式的 `WIKI_VAULT_ROOT` 不一致
-- 在 `db/wiki-query/` 目录下跑 sync 只扫到 1 个 README，FTS5 索引近乎空，搜什么都是空
-- 替代：CLI sync 必须从 vault 根目录执行（`cd <vault根> && db/wiki-query/wiki-query.exe sync`）
+- 旧版本写死 `Path::new(".")`，与 `WIKI_VAULT_ROOT` 不一致，在子目录下跑 `sync` 会扫描错误目录
+- 现行行为：`db_path()` 与 `sync` 均优先读取 `WIKI_VAULT_ROOT`，未设置时回退 `cwd`；库路径优先级为 `WIKI_DB_PATH` > `<WIKI_VAULT_ROOT>/db/wiki.db` > `db/wiki.db`；仅扫描 `wiki/` 和 `sources/`（跳过隐藏目录/文件与 `claude-code-system-prompts`）；`failed != 0` 时 CLI 返回退出码 `1`
+- 用法：在仓库根执行 `mcp/wiki-query/wiki-query.exe sync`，或在任意目录显式传入 `WIKI_VAULT_ROOT`
 
 ← [[sources/projects/wiki-query-deploy-references.md]] L77-92
 

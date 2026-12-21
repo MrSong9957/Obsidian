@@ -40,8 +40,27 @@ fn normalize_path_checked(path: &str) -> (String, bool) {
     (resolved.join("/"), escaped_root)
 }
 
-fn normalize_path(path: &str) -> String {
+pub fn normalize_path(path: &str) -> String {
     normalize_path_checked(path).0
+}
+
+/// 知识库扫描白名单目录与忽略目录(与 scripts/regenerate_index.py 保持一致)。
+const SCAN_ROOTS: &[&str] = &["wiki", "sources"];
+const SKIP_DIRS: &[&str] = &["claude-code-system-prompts"];
+
+/// 解析当前生效的 vault 根目录:显式设置的 WIKI_VAULT_ROOT 优先,否则回退 current_dir。
+/// 若 WIKI_VAULT_ROOT 为相对路径,相对于 current_dir 解析为绝对路径,避免 `../..` 归空。
+fn resolve_vault_root() -> Result<std::path::PathBuf, String> {
+    let cwd = std::env::current_dir()
+        .map_err(|e| format!("无法获取当前目录({}),已拒绝同步", e))?;
+    if let Ok(root) = std::env::var("WIKI_VAULT_ROOT") {
+        let trimmed = root.trim();
+        if !trimmed.is_empty() {
+            let p = std::path::PathBuf::from(trimmed);
+            return Ok(if p.is_absolute() { p } else { cwd.join(p) });
+        }
+    }
+    Ok(cwd)
 }
 
 /// 分隔符归一化:仅在 Windows 分隔符语义(`MAIN_SEPARATOR == '\\'`)下把 `\`
@@ -61,23 +80,18 @@ fn normalize_separators(s: &str) -> String {
 }
 
 /// sync 边界确认,必须在任何索引访问(含 init/迁移)之前执行:
-/// 1. 当前目录须为仓库形状(含 wiki/ 或 sources/ 目录;serve 启动校验为同类
-///    存在性检查,但其可受 WIKI_VAULT_ROOT 指向他处且用 exists——sync 侧
-///    仅看 cwd 且要求 is_dir,更严格);
-/// 2. 索引库须位于当前目录之内——相对路径经 `..` 解析后须仍在 cwd 内
-///    (不得逃逸),绝对路径做分隔符/`..` 归一化 + Windows 忽略大小写的
-///    前缀比较。
-/// 任一不成立即整体拒绝——防止错误 cwd(恰为 vault 形状)+ WIKI_DB_PATH 指向
-/// 真库时污染或误清目标索引。错误文案不含绝对路径(安全口径同 FINDING-1/4),
-/// 保留排查指引。
-fn confirm_sync_boundary() -> Result<(), String> {
-    let cwd = std::env::current_dir()
-        .map_err(|e| format!("无法获取当前目录({}),已拒绝同步", e))?;
-    let vault_shaped = cwd.join("wiki").is_dir() || cwd.join("sources").is_dir();
+/// 1. 生效 vault 根(WIKI_VAULT_ROOT 优先,否则 cwd)须为仓库形状(含 wiki/ 或 sources/ 目录);
+/// 2. 索引库须位于生效 vault 根之内——相对路径经 `..` 解析后须仍在根内
+///    (不得逃逸),绝对路径做分隔符/`..` 归一化 + Windows 忽略大小写的前缀比较。
+/// 任一不成立即整体拒绝——防止错误 cwd/根目录 + WIKI_DB_PATH 指向真库时污染或误清目标索引。
+/// 错误文案不含绝对路径(安全口径同 FINDING-1/4),保留排查指引。
+fn confirm_sync_boundary() -> Result<std::path::PathBuf, String> {
+    let vault_root = resolve_vault_root()?;
+    let vault_shaped = vault_root.join("wiki").is_dir() || vault_root.join("sources").is_dir();
     if !vault_shaped {
         return Err(
             "当前目录不含 wiki/ 或 sources/,不是 wiki 仓库根,已拒绝同步(未打开索引库)。\
-             请从仓库根目录运行,或修正启动 cwd。"
+             请从仓库根目录运行,或修正 WIKI_VAULT_ROOT / 启动 cwd。"
                 .into(),
         );
     }
@@ -86,16 +100,16 @@ fn confirm_sync_boundary() -> Result<(), String> {
     let db_abs = if db_abs.is_absolute() {
         db_abs.to_path_buf()
     } else {
-        cwd.join(db_abs)
+        vault_root.join(db_abs)
     };
-    if !is_path_under(&cwd, &db_abs) {
+    if !is_path_under(&vault_root, &db_abs) {
         return Err(
-            "索引库不在当前目录内,无法确认其属于本仓库,已拒绝同步(未打开索引库)。\
+            "索引库不在当前仓库目录内,无法确认其属于本仓库,已拒绝同步(未打开索引库)。\
              请从仓库根运行(索引库默认 db/wiki.db),或检查 WIKI_DB_PATH 是否误指其他仓库的索引。"
                 .into(),
         );
     }
-    Ok(())
+    Ok(vault_root)
 }
 
 /// 判断 path 是否位于 base 目录之下。两侧先经 `normalize_path` 解析 `..`/`.`
@@ -113,17 +127,29 @@ fn is_path_under(base: &Path, path: &Path) -> bool {
 
 /// 从绝对路径中去除 vault root 前缀,返回相对路径。
 /// 例如 `strip_vault_root("/home/user/vault/wiki/page.md", "/home/user/vault")`
-/// 返回 `"wiki/page.md"`。
+/// 返回 `"wiki/page.md"`。Windows 下比较前缀忽略盘符与目录大小写。
 pub fn strip_vault_root(path: &str, vault_root: &str) -> String {
     let normalized_root = normalize_path(vault_root);
     let normalized_path = normalize_path(path);
-    // 先用尾部斜杠匹配(安全,不会误匹配 vault → vault2)
-    if let Some(rest) = normalized_path.strip_prefix(&format!("{}/", normalized_root)) {
-        return rest.to_string();
+    if normalized_root.is_empty() {
+        return path.to_string();
     }
+    let (cmp_root, cmp_path) = if cfg!(windows) {
+        (normalized_root.to_lowercase(), normalized_path.to_lowercase())
+    } else {
+        (normalized_root.clone(), normalized_path.clone())
+    };
     // 路径恰好等于 root 时,返回空字符串(表示 root 本身就是目标)
-    if normalized_path == normalized_root {
+    if cmp_path == cmp_root {
         return String::new();
+    }
+    // 先用尾部斜杠匹配(安全,不会误匹配 vault → vault2)
+    let prefix = format!("{}/", cmp_root);
+    if cmp_path.starts_with(&prefix) {
+        let orig_prefix_len = normalized_root.len() + 1;
+        if let Some(rest) = normalized_path.get(orig_prefix_len..) {
+            return rest.to_string();
+        }
     }
     // 前缀不匹配,原样返回
     path.to_string()
@@ -162,17 +188,20 @@ pub fn run() {
 pub fn run_with_scope(scope: &str) -> SyncReport {
     // 边界确认必须先于 init:错误 cwd + 外部真库的场景下,连打开 DB
     // (产生 WAL 文件)都不允许,更不允许迁移/扫描/清理。
-    if let Err(msg) = confirm_sync_boundary() {
-        eprintln!("[wiki-sync] 错误: {}", msg);
-        return SyncReport {
-            synced: 0,
-            updated: 0,
-            pruned: 0,
-            failed: -1,
-            scope: scope.into(),
-            dedupe_report: vec![],
-        };
-    }
+    let vault_root = match confirm_sync_boundary() {
+        Ok(root) => root,
+        Err(msg) => {
+            eprintln!("[wiki-sync] 错误: {}", msg);
+            return SyncReport {
+                synced: 0,
+                updated: 0,
+                pruned: 0,
+                failed: -1,
+                scope: scope.into(),
+                dedupe_report: vec![],
+            };
+        }
+    };
 
     let conn = match init() {
         Ok(c) => c,
@@ -201,18 +230,33 @@ pub fn run_with_scope(scope: &str) -> SyncReport {
     // (503 文件实测 ~110s,文件系统无关)。改为一次扫描装载 path 集合,
     // needs_update 里做 O(1) 成员检查,语义不变(仍能发现 FTS 缺行并自愈)。
     let fts_paths = load_fts_paths(&conn);
-
-    let root = Path::new(".");
+    let doc_mtimes = load_doc_mtimes(&conn);
 
     let mut count = 0;
     let mut updated = 0;
     let mut failed = 0;
     let mut updated_paths: Vec<String> = Vec::new(); // 本次更新的路径(incremental 查重用)
     let mut on_disk: std::collections::HashSet<String> = std::collections::HashSet::new();
-    scan_directory(root, &conn, &fts_paths, &mut count, &mut updated, &mut failed, &mut on_disk, &mut updated_paths);
+    for root_name in SCAN_ROOTS {
+        let scan_root = vault_root.join(root_name);
+        if scan_root.is_dir() {
+            scan_directory(
+                &vault_root,
+                &scan_root,
+                &conn,
+                &fts_paths,
+                &doc_mtimes,
+                &mut count,
+                &mut updated,
+                &mut failed,
+                &mut on_disk,
+                &mut updated_paths,
+            );
+        }
+    }
 
     // 边界已在函数入口确认,扫描/迁移/清理三阶段作用于同一已确认仓库。
-    let pruned = prune_orphans(&conn, &on_disk);
+    let pruned = prune_orphans(&vault_root, &conn, &on_disk);
 
     // 查重:scope 决定候选集
     let dedupe_report = build_dedupe_report(scope, &updated_paths, &conn);
@@ -287,7 +331,6 @@ fn build_dedupe_report(
     updated_paths: &[String],
     conn: &Connection,
 ) -> Vec<SimilarPair> {
-    let threshold = -2.0;
     let all_docs = load_all_docs(conn);
 
     let candidates: Vec<&crate::models::SearchResult> = if scope == "full" {
@@ -304,9 +347,6 @@ fn build_dedupe_report(
     for candidate in &candidates {
         let similar = search_similar_by_name(conn, &candidate.path, &candidate.name);
         for (similar_path, score) in similar {
-            if score > threshold {
-                continue; // 不够相关
-            }
             let key = if candidate.path < similar_path {
                 format!("{}|{}", candidate.path, similar_path)
             } else {
@@ -321,6 +361,7 @@ fn build_dedupe_report(
             }
         }
     }
+    pairs.sort_by(|a, b| a.score.partial_cmp(&b.score).unwrap_or(std::cmp::Ordering::Equal));
     pairs
 }
 
@@ -341,6 +382,7 @@ fn load_all_docs(conn: &Connection) -> Vec<crate::models::SearchResult> {
             updated: row.get(4)?,
             tags: row.get(5)?,
             score: None,
+            snippet: None,
         })
     })
     .ok()
@@ -348,20 +390,35 @@ fn load_all_docs(conn: &Connection) -> Vec<crate::models::SearchResult> {
     .unwrap_or_default()
 }
 
-/// 用 candidate_name 做 FTS5 查询，在全库中找 BM25 分数最低（最相关）的文档。
+/// 查重归一化阈值:候选文档的加权 BM25 分数至少达到自身自匹配分数的 55%。
+/// 用相对比例替代固定绝对阈值(-2.0),避免小库/大库 IDF 变化以及加权 OR 放大噪音。
+const DEDUPE_MIN_RATIO: f64 = 0.55;
+
+/// 用 candidate_name 做 FTS5 查询(OR + 去停用词 + 仅检索 name/description/tags 列),
+/// 按相对自匹配分数的比例(ratio = score / self_score >= DEDUPE_MIN_RATIO)筛选相似文档。
 /// 返回 Vec<(path, score)>，排除 candidate 自身的 path。
-/// 这是真正的跨文档相似度计算。
 fn search_similar_by_name(
     conn: &Connection,
     candidate_path: &str,
     candidate_name: &str,
 ) -> Vec<(String, f64)> {
-    let fts_query = crate::core::build_fts_query(candidate_name);
-    if fts_query.is_empty() {
+    let or_query = crate::core::build_dedupe_query(candidate_name);
+    if or_query.is_empty() {
         return vec![];
     }
+    let fts_query = format!("{{name description tags}} : ({})", or_query);
+    let self_score: f64 = match conn.query_row(
+        "SELECT bm25(documents_fts, 0.0, 5.0, 2.0, 0.0, 2.0, 0.0)
+         FROM documents_fts
+         WHERE path = ?1 AND documents_fts MATCH ?2",
+        rusqlite::params![candidate_path, fts_query],
+        |row| row.get(0),
+    ) {
+        Ok(s) if s < 0.0 => s,
+        _ => return vec![],
+    };
     let mut stmt = match conn.prepare(
-        "SELECT d.path, bm25(documents_fts) AS score
+        "SELECT d.path, bm25(documents_fts, 0.0, 5.0, 2.0, 0.0, 2.0, 0.0) AS score
          FROM documents_fts f
          JOIN documents d ON d.path = f.path
          WHERE documents_fts MATCH ?1
@@ -380,7 +437,7 @@ fn search_similar_by_name(
     .ok()
     .map(|iter| {
         iter.filter_map(|r| r.ok())
-            .filter(|(path, _)| path != candidate_path)
+            .filter(|(path, score)| path != candidate_path && (*score / self_score) >= DEDUPE_MIN_RATIO)
             .collect()
     })
     .unwrap_or_default()
@@ -397,7 +454,11 @@ fn search_similar_by_name(
 ///
 /// 删除前对每个候选 path 做 exists() 二次确认:文件实际还在(如被杀毒锁导致
 /// read_dir 跳过)则保留,不误删。
-pub(crate) fn prune_orphans(conn: &Connection, on_disk: &std::collections::HashSet<String>) -> usize {
+pub(crate) fn prune_orphans(
+    vault_root: &Path,
+    conn: &Connection,
+    on_disk: &std::collections::HashSet<String>,
+) -> usize {
     let db_paths: Vec<String> = {
         let mut stmt = match conn.prepare("SELECT path FROM documents") {
             Ok(s) => s,
@@ -423,7 +484,7 @@ pub(crate) fn prune_orphans(conn: &Connection, on_disk: &std::collections::HashS
         // 二次确认:文件确实不存在才删。
         // 防止 read_dir 因文件锁定跳过(scan_directory 里 flatten→显式 Err skip)
         // 导致文件不进 on_disk → 误删有效文档。exists() 为真说明文件还在,保留。
-        let abs = Path::new(".").join(path);
+        let abs = vault_root.join(path);
         if abs.exists() {
             continue;
         }
@@ -460,10 +521,13 @@ pub(crate) fn prune_orphans(conn: &Connection, on_disk: &std::collections::HashS
     pruned
 }
 
+#[allow(clippy::too_many_arguments)]
 fn scan_directory(
+    vault_root: &Path,
     dir: &Path,
     conn: &Connection,
     fts_paths: &std::collections::HashSet<String>,
+    doc_mtimes: &std::collections::HashMap<String, String>,
     count: &mut i32,
     updated: &mut i32,
     failed: &mut i32,
@@ -472,7 +536,10 @@ fn scan_directory(
 ) {
     let entries = match std::fs::read_dir(dir) {
         Ok(e) => e,
-        Err(_) => return,
+        Err(e) => {
+            eprintln!("[wiki-sync] 警告: 无法读取目录 {:?}: {}", dir, e);
+            return;
+        }
     };
 
     for entry in entries {
@@ -491,17 +558,29 @@ fn scan_directory(
         };
         let path = entry.path();
 
-        // 跳过隐藏目录
-        if path.file_name()
-            .and_then(|n| n.to_str())
-            .map(|s| s.starts_with('.'))
-            .unwrap_or(false)
-        {
+        let file_name = path.file_name().and_then(|n| n.to_str());
+        // 跳过隐藏目录/文件
+        if file_name.map(|s| s.starts_with('.')).unwrap_or(false) {
             continue;
         }
 
         if path.is_dir() {
-            scan_directory(&path, conn, fts_paths, count, updated, failed, on_disk, updated_paths);
+            // 跳过第三方资料目录(与 regenerate_index.py 的 SKIP_DIRS 一致)
+            if file_name.map(|s| SKIP_DIRS.contains(&s)).unwrap_or(false) {
+                continue;
+            }
+            scan_directory(
+                vault_root,
+                &path,
+                conn,
+                fts_paths,
+                doc_mtimes,
+                count,
+                updated,
+                failed,
+                on_disk,
+                updated_paths,
+            );
             continue;
         }
 
@@ -512,14 +591,14 @@ fn scan_directory(
 
         *count += 1;
 
-        let relative_path = path.strip_prefix("./").unwrap_or(&path);
+        let relative_path = path.strip_prefix(vault_root).unwrap_or(&path);
         // 入库口径与 prune/迁移一致(见 normalize_separators):Windows 统一 '/',
         // Unix 原样保留('\' 为合法文件名字符)
         let path_str = normalize_separators(&relative_path.to_string_lossy());
         on_disk.insert(path_str.clone());
 
         // 检查是否需要更新
-        if needs_update(conn, fts_paths, &path_str, &path) {
+        if needs_update(fts_paths, doc_mtimes, &path_str, &path) {
             if sync_file(conn, &path_str, &path).is_ok() {
                 *updated += 1;
                 updated_paths.push(path_str.clone());
@@ -533,6 +612,21 @@ fn scan_directory(
             }
         }
     }
+}
+
+/// 一次性装载 documents 表的 path -> modified_at 映射,避免扫描时逐文件查询。
+fn load_doc_mtimes(conn: &Connection) -> std::collections::HashMap<String, String> {
+    let mut stmt = match conn.prepare("SELECT path, COALESCE(modified_at, '') FROM documents") {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("[wiki-sync] 警告: modified_at 映射装载失败({e}),本轮按需重新同步");
+            return std::collections::HashMap::new();
+        }
+    };
+    stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
+        .ok()
+        .map(|iter| iter.filter_map(|r| r.ok()).collect())
+        .unwrap_or_default()
 }
 
 /// 一次性装载 documents_fts 全部 path(单次全表扫描),供 needs_update 做
@@ -554,8 +648,8 @@ fn load_fts_paths(conn: &Connection) -> std::collections::HashSet<String> {
 }
 
 fn needs_update(
-    conn: &Connection,
     fts_paths: &std::collections::HashSet<String>,
+    doc_mtimes: &std::collections::HashMap<String, String>,
     path_str: &str,
     file_path: &Path,
 ) -> bool {
@@ -572,13 +666,7 @@ fn needs_update(
     // 毫秒粒度:秒级字符串会让同一秒内的连续修改被判"未变"而漏更新
     let modified_str = modified_dt.format("%Y-%m-%d %H:%M:%S%.3f").to_string();
 
-    let stored: String = conn
-        .query_row(
-            "SELECT modified_at FROM documents WHERE path = ?1",
-            params![path_str],
-            |row| row.get(0),
-        )
-        .unwrap_or_default();
+    let stored = doc_mtimes.get(path_str).map(String::as_str).unwrap_or("");
 
     if stored != modified_str {
         return true;

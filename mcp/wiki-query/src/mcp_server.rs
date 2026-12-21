@@ -76,7 +76,7 @@ impl WikiServer {
         }
     }
 
-    #[tool(description = "搜索 Obsidian 知识库文档(FTS5 全文检索,支持中文)。返回前 10 条匹配文档的元数据列表(路径/标题/描述/类型/标签,不含正文,需另用文件工具读全文)。多词默认 AND(全部命中),需任一命中用大写 OR 分隔。当需要查找某个主题、概念、技术的相关知识时使用;也用于写入前查重。")]
+    #[tool(description = "搜索 Obsidian 知识库文档(FTS5 全文检索,支持中文)。返回前 10 条匹配文档的元数据列表与短命中片段 snippet(路径/标题/描述/类型/标签/snippet,不含全文,需另用文件工具读全文)。结果按加权 BM25 排序(name/description/tags 权重高于正文)。多词默认 AND(全部命中),需任一命中用大写 OR 分隔。当需要查找某个主题、概念、技术的相关知识时使用;也用于写入前查重。")]
     fn wiki_search(
         &self,
         Parameters(req): Parameters<SearchRequest>,
@@ -114,7 +114,7 @@ impl WikiServer {
         }
     }
 
-    #[tool(description = "同步 vault 的 Markdown 到 SQLite 索引,并返回同步报告 + 查重报告。agent 用文件工具写完 vault 文档后调用此工具,让索引跟上 + 检测是否有相似文档(防重复)。scope 参数:'incremental'(默认,只查本次新入库文档)或 'full'(全库查重,用户说'去重一下'时用)。查重报告只提示不自动合并,合并归 agent。")]
+    #[tool(description = "同步 vault 中 wiki/ 和 sources/(跳过隐藏目录与 claude-code-system-prompts)的 Markdown 到 SQLite 索引,并返回同步报告 + 查重报告。agent 用文件工具写完 vault 文档后调用此工具,让索引跟上 + 检测是否有相似文档(防重复)。scope 参数:'incremental'(默认,只查本次新入库文档)或 'full'(全库查重,用户说'去重一下'时用)。查重报告只提示不自动合并,合并归 agent。")]
     fn wiki_sync(
         &self,
         Parameters(req): Parameters<SyncRequest>,
@@ -128,10 +128,15 @@ impl WikiServer {
         // 提炼提醒:sync 成功仅代表索引更新,不代表提炼已完成;
         // 必须先确认目标知识写入成功,才允许删除源记忆文件。
         let hint = "\n\n[提醒] 如果本次 sync 用于记忆提炼:请先确认目标知识文件已成功写入(sources/ 或 wiki/ 下可检索到),再删除源记忆文件以避免重复提炼;sync 成功本身不代表提炼已完成。";
-        Ok(CallToolResult::success(vec![
+        let contents = vec![
             Content::text(report_json),
             Content::text(hint.to_string()),
-        ]))
+        ];
+        if report.failed == -1 {
+            Ok(CallToolResult::error(contents))
+        } else {
+            Ok(CallToolResult::success(contents))
+        }
     }
 
     #[tool(description = "获取可注入到当前项目根指令文件(CLAUDE.md / AGENTS.md)的 wiki-query 使用规则文本。agent 首次接入 wiki-query 时调用:拿到文本后,检查当前项目根的指令文件是否已含 '<!-- wiki-query-rules -->' 标记,未含则把规则文本(含标记)追加到文件末尾,已含则跳过(避免重复注入)。agentType 参数:'claude'(注入到 CLAUDE.md)或其他(注入到 AGENTS.md)。规则文本来自 vault 内 templates/project-rules.md。")]
@@ -170,21 +175,16 @@ impl WikiServer {
         &self,
         Parameters(req): Parameters<CheckScopeRequest>,
     ) -> Result<CallToolResult, McpError> {
-        // vault_root 参数缺省时回退 WIKI_VAULT_ROOT(serve.sh 恒设置):
+        // vault_root 参数缺省时回退 server 自身持有的 vault_root(来自 WIKI_VAULT_ROOT 或 cwd):
         // 绝对路径若无根可剥离会假阴性,工具描述承诺支持绝对路径。
-        let root = req
-            .vault_root
-            .clone()
-            .or_else(|| std::env::var("WIKI_VAULT_ROOT").ok());
-        let path_to_check = match &root {
-            Some(r) => crate::sync::strip_vault_root(&req.path, r),
-            None => req.path.clone(),
-        };
+        let root = req.vault_root.as_deref().unwrap_or(&self.vault_root);
+        let path_to_check = crate::sync::strip_vault_root(&req.path, root);
+        let normalized = crate::sync::normalize_path(&path_to_check);
         let in_scope = crate::sync::is_in_wiki_scope(&path_to_check);
         let (scope_dir, suggestion) = if in_scope {
-            let dir = if path_to_check.starts_with("sources/") || path_to_check == "sources" {
+            let dir = if normalized.starts_with("sources/") || normalized == "sources" {
                 "sources"
-            } else if path_to_check.starts_with("wiki/") || path_to_check == "wiki" {
+            } else if normalized.starts_with("wiki/") || normalized == "wiki" {
                 "wiki"
             } else {
                 "templates"
@@ -195,7 +195,7 @@ impl WikiServer {
         };
         let result = serde_json::json!({
             "in_scope": in_scope,
-            "path": path_to_check,
+            "path": normalized,
             "scope_dir": scope_dir,
             "suggestion": suggestion,
         });

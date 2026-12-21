@@ -77,6 +77,7 @@ fn sr(path: &str, score: f64) -> wiki_query::models::SearchResult {
         updated: String::new(),
         tags: String::new(),
         score: Some(score),
+        snippet: None,
     }
 }
 
@@ -351,6 +352,7 @@ fn search_result_score_none_not_serialized() {
         updated: "2026-06-22".into(),
         tags: "t".into(),
         score: None,
+        snippet: None,
     };
     let json = serde_json::to_string(&sr).unwrap();
     assert!(!json.contains("score"), "score=None 不应序列化: {}", json);
@@ -366,6 +368,7 @@ fn search_result_score_some_serialized() {
         updated: "2026-06-22".into(),
         tags: "t".into(),
         score: Some(-3.5),
+        snippet: None,
     };
     let json = serde_json::to_string(&sr).unwrap();
     assert!(json.contains("score"), "score=Some 应序列化: {}", json);
@@ -421,4 +424,45 @@ fn check_scope_request_with_vault_root() {
     let req: wiki_query::mcp_server::CheckScopeRequest = serde_json::from_str(json).unwrap();
     assert_eq!(req.path, ".claude/projects/xxx/memory/file.md");
     assert_eq!(req.vault_root.as_deref(), Some("E:\\Files\\Obsidian"));
+}
+
+// ============================================================
+// build_dedupe_query 回归测试
+// ============================================================
+
+#[test]
+fn build_dedupe_query_uses_or_and_filters_stopwords() {
+    let q = core::build_dedupe_query("如何设计一个记忆系统的架构");
+    assert!(q.contains(" OR "), "查重查询应使用 OR 连接: {}", q);
+    assert!(!q.contains(" AND "), "查重查询不应使用 AND: {}", q);
+    assert!(!q.contains(r#""的""#), "停用词 '的' 应被过滤: {}", q);
+    assert!(!q.contains(r#""如何""#), "停用词 '如何' 应被过滤: {}", q);
+    assert!(!q.contains(r#""一个""#), "停用词 '一个' 应被过滤: {}", q);
+    assert!(q.contains("记忆"), "实词应保留: {}", q);
+    assert!(q.contains("架构"), "实词应保留: {}", q);
+}
+
+#[test]
+fn build_dedupe_query_empty_when_only_stopwords() {
+    assert_eq!(core::build_dedupe_query("的 了 在 the and"), "");
+}
+
+#[test]
+fn search_result_snippet_serialization() {
+    let mut sr = wiki_query::models::SearchResult {
+        path: "test.md".into(),
+        name: "test".into(),
+        description: "d".into(),
+        doc_type: "concept".into(),
+        updated: "2026-06-22".into(),
+        tags: "t".into(),
+        score: None,
+        snippet: None,
+    };
+    let json_none = serde_json::to_string(&sr).unwrap();
+    assert!(!json_none.contains("snippet"), "snippet=None 不应序列化: {}", json_none);
+    sr.snippet = Some("命中 [关键词] 片段".into());
+    let json_some = serde_json::to_string(&sr).unwrap();
+    assert!(json_some.contains("snippet"), "snippet=Some 应序列化: {}", json_some);
+    assert!(json_some.contains("关键词"), "snippet 内容应保留: {}", json_some);
 }

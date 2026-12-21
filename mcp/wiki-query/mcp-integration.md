@@ -51,7 +51,7 @@ mcp/wiki-query/wiki-query.exe sync   # Unix/macOS/Linux 产物名无 .exe
 }
 ```
 
-> **关键**：vault root 由 `serve.sh` 启动器解析为仓库根（默认值；如显式设置 `WIKI_VAULT_ROOT` 环境变量则外部值优先），不依赖任何个人绝对路径。若解析结果错误，启动时会有 stderr 警告。前提：Windows 需 Git Bash（`bash` 在 PATH 上）。
+> **关键**：vault root 由 `serve.sh` 启动器解析为仓库根（默认值；如显式设置 `WIKI_VAULT_ROOT` 环境变量则外部值优先），不依赖任何个人绝对路径。若解析结果错误，启动时会有 stderr 警告。前提：Windows 需 Git Bash（`bash` 在 PATH 上）。若 Windows 本机未将 `bash` 加入 PATH，可直接把客户端 `command` 设为 `mcp/wiki-query/wiki-query.exe`，`args` 设为 `["serve"]`，并在 `env` 中配置 `WIKI_VAULT_ROOT`。
 
 配置后重启 Claude Code，`/mcp` 命令应显示 wiki server + 5 个工具。
 

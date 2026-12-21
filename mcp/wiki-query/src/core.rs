@@ -42,10 +42,55 @@ pub fn build_fts_query(input: &str) -> String {
         .join(connector)
 }
 
-/// FTS5 检索的核心实现,返回带 bm25 score 的结果。
+/// 查重用 FTS5 查询:jieba 分词 → 过滤停用词与无效 token → 去重 → OR 连接。
+/// 与 build_fts_query 的区别:查重面对长标题不能要求每个词(含虚词)全部同时命中,
+/// 否则同主题但措辞略有差异的文档会严重漏报。
+pub fn build_dedupe_query(input: &str) -> String {
+    use crate::fts::tokenize_for_fts;
+    const STOPWORDS: &[&str] = &[
+        "的", "了", "在", "是", "和", "与", "或", "之", "把", "让", "为", "你", "我", "他",
+        "这", "那", "有", "不", "就", "都", "也", "到", "从", "对", "及", "以", "如何", "怎么",
+        "为什么", "什么", "一个", "一篇", "使用", "指南", "教程", "总结",
+        "the", "a", "an", "of", "to", "in", "for", "and", "or", "is", "are", "with", "on", "at",
+        "how", "why", "what",
+    ];
+    let tokenized: String = tokenize_for_fts(input);
+    let mut seen = std::collections::HashSet::new();
+    let mut tokens: Vec<String> = Vec::new();
+    for raw in tokenized.split_whitespace() {
+        if raw.contains('"') || !raw.chars().any(|c| c.is_alphanumeric()) {
+            continue;
+        }
+        let lower = raw.to_lowercase();
+        if STOPWORDS.contains(&lower.as_str()) {
+            continue;
+        }
+        if seen.insert(lower) {
+            tokens.push(format!("\"{}\"", raw));
+        }
+    }
+    if tokens.is_empty() {
+        return String::new();
+    }
+    tokens.join(" OR ")
+}
+
+/// 压缩 snippet 空白为单行,空串返回 None。
+fn clean_snippet(raw: String) -> Option<String> {
+    let collapsed = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if collapsed.is_empty() {
+        None
+    } else {
+        Some(collapsed)
+    }
+}
+
+/// FTS5 检索的核心实现,返回带 bm25 score 与短 snippet 的结果。
 /// core::search 复用此函数。
 ///
-/// score 为 bm25 原始值(越小越相关,负值),写入 SearchResult.score。
+/// 列权重(对应 documents_fts: path, name, description, type, tags, content):
+/// path/type 权重 0(不参与相关性打分),name=5, description=3, tags=3, content=1。
+/// score 为加权 bm25 原始值(越小越相关,负值),写入 SearchResult.score。
 pub(crate) fn search_with_scores(query: &str) -> Result<Vec<SearchResult>, WikiError> {
     let fts_query: String = build_fts_query(query);
     if fts_query.is_empty() {
@@ -55,7 +100,8 @@ pub(crate) fn search_with_scores(query: &str) -> Result<Vec<SearchResult>, WikiE
     let conn: rusqlite::Connection = db::init()?;
     let mut stmt: rusqlite::Statement<'_> = conn.prepare(
         "SELECT d.path, d.name, d.description, d.type, d.updated, d.tags,
-                bm25(documents_fts) AS score
+                bm25(documents_fts, 0.0, 5.0, 3.0, 0.0, 3.0, 1.0) AS score,
+                snippet(documents_fts, 5, '[', ']', '…', 16) AS snippet
          FROM documents_fts f
          JOIN documents d ON d.path = f.path
          WHERE documents_fts MATCH ?1
@@ -64,6 +110,7 @@ pub(crate) fn search_with_scores(query: &str) -> Result<Vec<SearchResult>, WikiE
     )?;
     let results: Vec<SearchResult> = stmt
         .query_map(params![fts_query], |row| {
+            let raw_snippet: String = row.get(7)?;
             Ok(SearchResult {
                 path: row.get(0)?,
                 name: row.get(1)?,
@@ -72,6 +119,7 @@ pub(crate) fn search_with_scores(query: &str) -> Result<Vec<SearchResult>, WikiE
                 updated: row.get(4)?,
                 tags: row.get(5)?,
                 score: Some(row.get(6)?),
+                snippet: clean_snippet(raw_snippet),
             })
         })?
         .filter_map(|r: Result<SearchResult, rusqlite::Error>| r.ok())
@@ -126,6 +174,7 @@ mod tests {
             updated: String::new(),
             tags: String::new(),
             score: Some(score),
+            snippet: None,
         }
     }
 
@@ -181,6 +230,13 @@ pub struct ListFilter {
     pub limit: Option<i64>,
 }
 
+/// 转义 SQL LIKE 通配符(`\`, `%`, `_`),配合 `ESCAPE '\\'` 使用。
+fn escape_like(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
 /// 按结构化字段过滤列出文档(查 documents 表,非 FTS5)。
 ///
 /// 与 search 区别:search 是全文语义检索(返回相关度排序),
@@ -191,8 +247,8 @@ pub fn list(filter: &ListFilter) -> Result<Vec<SearchResult>, WikiError> {
     let mut params_vec: Vec<Box<dyn rusqlite::ToSql>> = vec![];
 
     if let Some(t) = &filter.tag {
-        conditions.push("tags LIKE ?".to_string());
-        params_vec.push(Box::new(format!("%{}%", t)));
+        conditions.push("tags LIKE ? ESCAPE '\\'".to_string());
+        params_vec.push(Box::new(format!("%{}%", escape_like(t))));
     }
     if let Some(t) = &filter.doc_type {
         conditions.push("type = ?".to_string());
@@ -201,8 +257,8 @@ pub fn list(filter: &ListFilter) -> Result<Vec<SearchResult>, WikiError> {
     if let Some(d) = &filter.dir {
         // Windows 上 sync 入库的 path 含 `\`,dir 参数按约定用 `/`。
         // 比较前统一两侧分隔符,兼容已有数据库,不依赖重建索引。
-        conditions.push("REPLACE(path, '\\', '/') LIKE ?".to_string());
-        params_vec.push(Box::new(format!("{}%", d.replace('\\', "/"))));
+        conditions.push("REPLACE(path, '\\', '/') LIKE ? ESCAPE '\\'".to_string());
+        params_vec.push(Box::new(format!("{}%", escape_like(&d.replace('\\', "/")))));
     }
     let where_clause: String = if conditions.is_empty() {
         String::new()
@@ -212,7 +268,7 @@ pub fn list(filter: &ListFilter) -> Result<Vec<SearchResult>, WikiError> {
     let limit: i64 = filter.limit.unwrap_or(100);
     let sql: String = format!(
         "SELECT path, name, description, type, updated, tags
-         FROM documents {} ORDER BY updated DESC LIMIT ?",
+         FROM documents {} ORDER BY updated DESC, path ASC LIMIT ?",
         where_clause
     );
     let mut stmt = conn.prepare(&sql)?;
@@ -231,6 +287,7 @@ pub fn list(filter: &ListFilter) -> Result<Vec<SearchResult>, WikiError> {
                 tags: row.get(5)?,
                 description: row.get(2)?,
                 score: None,
+                snippet: None,
             })
         })?
         .filter_map(|r: Result<SearchResult, rusqlite::Error>| r.ok())
