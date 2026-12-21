@@ -1,6 +1,6 @@
 ---
 type: index
-updated: 2026-12-13
+updated: 2026-12-21
 ---
 
 # Wiki 索引
@@ -93,6 +93,7 @@ updated: 2026-12-13
 | [[wiki/wiki-query-deploy\|wiki-query MCP 部署]] | wiki-query MCP server 安装/配置/跨平台分发速查与踩坑 — 接入 wiki-query MC... | wiki-query, mcp, deploy, github-actions, rust, cross-platform, release |
 | [[wiki/yazi\|yazi]] | Yazi 安装、配置经验 — Windows 安装、主题配色、预览插件、踩坑记录 | cli, yazi, config, theme, windows |
 | [[wiki/zhipu-mcp\|智谱MCP]] | 智谱MCP服务器配置速查/Web抓取缓存与JS渲染问题 — 安装或排查智谱MCP、遇到页面抓取问题时参考 | zhipu, mcp, web-scraping, caching |
+| [[wiki/三幕式叙事结构\|三幕式叙事结构]] | 影视、小说与戏剧通用的经典叙事模型 — 构思故事大纲或拆解剧情节奏时参考 | narrative-structure, storytelling, three-act-structure, screenwriting, fiction |
 | [[wiki/上下文压缩与缓存复用\|上下文压缩与缓存复用：六种策略及其取舍]] | 理解压缩会影响哪部分缓存、怎样按任务保留信息，以及如何读懂压缩实验的数据。 | ai-agent, context-compression, kv-cache, prompt-cache, context-engineering |
 | [[wiki/上下文压缩：减少信息负担，让已有知识更容易使用\|上下文压缩：减少信息负担，让已有知识更容易使用]] | 理解上下文为什么没满也需要压缩，以及压缩如何影响思考质量、信息保留和任务延续。 | ai-agent, context-engineering, context-compression, context-rot, in-context-learning |
 | [[wiki/上下文嵌入与近似向量检索\|上下文嵌入与近似向量检索]] | 理解词向量如何随语境变化，以及 Annoy、HNSW 怎样加快向量查找。 | embeddings, word2vec, bert, bge-m3, ann, annoy, hnsw |
