@@ -182,6 +182,7 @@ Sources 脚注：
 
 检索：
 - 知识检索用 `wiki_search`。
+- `wiki-query` 仅索引 `wiki/` 与 `sources/`（跳过 `claude-code-system-prompts`）；查 `rules/`、`docs/`、`templates/`、`claude-code-system-prompts` 时，用 `rg` / glob。
 - 查代码片段、具体文本、文件名模式时，用 `rg` / glob。
 - 查非 Markdown 文件时，用 `rg` / glob。
 
