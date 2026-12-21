@@ -16,12 +16,21 @@ fn run_mcp_session(messages: &[&str]) -> String {
 }
 
 /// 带环境变量变体:为子进程追加 env(如 WIKI_VAULT_ROOT / WIKI_DB_PATH)。
+/// 若调用方未显式传入 WIKI_DB_PATH,自动隔离到临时目录,避免测试在 mcp/wiki-query/db/ 留空库。
 fn run_mcp_session_with_env(messages: &[&str], envs: &[(&str, &str)]) -> String {
+    let temp_db_guard = if envs.iter().any(|(k, _)| *k == "WIKI_DB_PATH") {
+        None
+    } else {
+        Some(tempfile::tempdir().expect("failed to create temp dir for test db"))
+    };
     let mut cmd = Command::new("./target/debug/wiki-query.exe");
     cmd.arg("serve")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if let Some(dir) = &temp_db_guard {
+        cmd.env("WIKI_DB_PATH", dir.path().join("db").join("wiki.db"));
+    }
     for (k, v) in envs {
         cmd.env(k, v);
     }
@@ -643,6 +652,49 @@ fn wiki_sync_refusal_sets_is_error_true() {
     assert!(
         stdout.contains(r#""isError":true"#),
         "failed=-1 时 MCP 响应应设置 isError=true,实际: {}",
+        stdout
+    );
+}
+
+#[test]
+fn empty_wiki_vault_root_falls_back_to_cwd_for_check_scope() {
+    let vault = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(vault.path().join("wiki")).unwrap();
+    let root = vault.path().to_string_lossy().replace('\\', "/");
+    let abs_path = format!("{}/wiki/a.md", root);
+    let exe = std::env::current_dir()
+        .unwrap()
+        .join("target/debug/wiki-query.exe");
+    let (init, notif) = mcp_handshake();
+    let call = format!(
+        r#"{{"jsonrpc":"2.0","id":93,"method":"tools/call","params":{{"name":"wiki_check_scope","arguments":{{"path":"{}"}}}}}}"#,
+        abs_path
+    );
+    let mut child = Command::new(&exe)
+        .arg("serve")
+        .current_dir(vault.path())
+        .env("WIKI_VAULT_ROOT", "")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("failed to start serve");
+    if let Some(mut stdin) = child.stdin.take() {
+        for msg in [init, notif, call.as_str()] {
+            let _ = stdin.write_all(msg.as_bytes());
+            let _ = stdin.write_all(b"\n");
+        }
+    }
+    let output = child.wait_with_output().expect("failed to wait");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains(r#"\"in_scope\": true"#),
+        "WIKI_VAULT_ROOT='' 时应回退 cwd 正确剥离前缀,实际: {}",
+        stdout
+    );
+    assert!(
+        stdout.contains(r#"\"scope_dir\": \"wiki\""#),
+        "scope_dir 应为 wiki,实际: {}",
         stdout
     );
 }

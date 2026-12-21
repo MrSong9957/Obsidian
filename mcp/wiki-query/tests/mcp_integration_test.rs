@@ -14,8 +14,10 @@ use std::time::Duration;
 /// 启动 serve 子进程,发一组 JSON-RPC 消息,读全部 stdout。
 /// stdin 关闭后 server 自然退出;5 秒超时兜底防卡死。
 fn run_mcp_session(messages: &[&str]) -> String {
+    let temp_db = tempfile::tempdir().expect("failed to create temp dir for test db");
     let mut child = Command::new("./target/debug/wiki-query.exe")
         .arg("serve")
+        .env("WIKI_DB_PATH", temp_db.path().join("db").join("wiki.db"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

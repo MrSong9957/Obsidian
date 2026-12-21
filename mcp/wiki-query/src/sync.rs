@@ -292,29 +292,24 @@ fn normalize_legacy_separators(conn: &Connection) {
             // Unix 上文件名可含字面 '\',不是分隔符,原样保留
             continue;
         }
-        let dup: i64 = conn
-            .query_row(
+        let result: Result<(), rusqlite::Error> = (|| {
+            // unchecked_transaction 返回的 Transaction 在未 commit 时 Drop 自动 ROLLBACK，
+            // 杜绝中间语句报错或提前返回导致连接卡死在未关闭事务里。
+            let tx = conn.unchecked_transaction()?;
+            let dup: i64 = tx.query_row(
                 "SELECT COUNT(*) FROM documents WHERE path = ?1",
                 params![new],
                 |r| r.get(0),
-            )
-            .unwrap_or(0);
-        let result: Result<(), rusqlite::Error> = (|| {
-            conn.execute("BEGIN", [])?;
-            let step: rusqlite::Result<usize> = if dup > 0 {
+            )?;
+            if dup > 0 {
                 // 同一逻辑文件两条记录:删旧行(正斜杠行是本次/后续 sync 的权威形态)
-                conn.execute("DELETE FROM documents WHERE path = ?1", params![old])
-                    .and_then(|_| conn.execute("DELETE FROM documents_fts WHERE path = ?1", params![old]))
+                tx.execute("DELETE FROM documents WHERE path = ?1", params![old])?;
+                tx.execute("DELETE FROM documents_fts WHERE path = ?1", params![old])?;
             } else {
-                conn.execute("UPDATE documents SET path = ?2 WHERE path = ?1", params![old, new])
-                    .and_then(|_| conn.execute("UPDATE documents_fts SET path = ?2 WHERE path = ?1", params![old, new]))
-            };
-            step?;
-            if let Err(e) = conn.execute("COMMIT", []) {
-                let _ = conn.execute("ROLLBACK", []);
-                return Err(e);
+                tx.execute("UPDATE documents SET path = ?2 WHERE path = ?1", params![old, new])?;
+                tx.execute("UPDATE documents_fts SET path = ?2 WHERE path = ?1", params![old, new])?;
             }
-            Ok(())
+            tx.commit()
         })();
         match result {
             Ok(()) => eprintln!("[wiki-sync] 路径分隔符迁移: {} -> {}", old, new),
@@ -499,23 +494,18 @@ pub(crate) fn prune_orphans(
             continue;
         }
         // documents 删成功才删 FTS5,保证两表一致(避免 documents 有、FTS5 无)。
-        // 用事务包两条 DELETE,任一失败则整体回滚。
-        let result: Result<(), rusqlite::Error> = (|| {
-            conn.execute("BEGIN", [])?;
-            let docs_deleted = conn.execute("DELETE FROM documents WHERE path = ?1", params![path])?;
-            conn.execute("DELETE FROM documents_fts WHERE path = ?1", params![path])?;
-            // COMMIT 失败也要 ROLLBACK,避免连接卡在打开事务(与 sync_file 同理)
-            if let Err(e) = conn.execute("COMMIT", []) {
-                let _ = conn.execute("ROLLBACK", []);
-                return Err(e);
-            }
-            if docs_deleted > 0 {
-                pruned += 1;
-            }
-            Ok(())
+        // 用 Transaction 包两条 DELETE,任一失败则 Drop 自动回滚。
+        let result: Result<usize, rusqlite::Error> = (|| {
+            let tx = conn.unchecked_transaction()?;
+            let docs_deleted = tx.execute("DELETE FROM documents WHERE path = ?1", params![path])?;
+            tx.execute("DELETE FROM documents_fts WHERE path = ?1", params![path])?;
+            tx.commit()?;
+            Ok(docs_deleted)
         })();
-        if let Err(e) = result {
-            eprintln!("prune_orphans: 删除 {} 失败(已回滚): {}", path, e);
+        match result {
+            Ok(docs_deleted) if docs_deleted > 0 => pruned += 1,
+            Ok(_) => {}
+            Err(e) => eprintln!("prune_orphans: 删除 {} 失败(已回滚): {}", path, e),
         }
     }
     pruned
@@ -690,72 +680,55 @@ fn sync_file(conn: &Connection, path_str: &str, file_path: &Path) -> Result<(), 
     // 与 needs_update 同粒度(毫秒),保证同秒连续修改能被再次更新
     let modified_str = modified_dt.format("%Y-%m-%d %H:%M:%S%.3f").to_string();
 
-    // 用事务包 documents upsert + FTS5 同步,保证两表原子一致。
+    // 用 Transaction 包 documents upsert + FTS5 同步,保证两表原子一致且失败自动回滚。
     // 中途崩溃(如进程被杀)不会出现 documents 已更新但 FTS5 旧记录已删未插的状态;
     // 即便发生,needs_update 的 FTS5-缺失检查下次 sync 会自愈。
     //
     // documents 表只存元数据(不含正文,符合 v5 原则);
     // documents_fts 存正文(FTS5 倒排索引的原始数据,检索根基)。
-    conn.execute("BEGIN", [])?;
-    let result: Result<(), rusqlite::Error> = (|| {
-        conn.execute(
-            "INSERT INTO documents (path, name, description, type, updated, tags, modified_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-             ON CONFLICT(path) DO UPDATE SET
-                name = excluded.name,
-                description = excluded.description,
-                type = excluded.type,
-                updated = excluded.updated,
-                tags = excluded.tags,
-                modified_at = excluded.modified_at",
-            params![
-                path_str,
-                meta.name,
-                meta.description,
-                meta.doc_type,
-                meta.updated,
-                meta.tags,
-                modified_str
-            ],
-        )?;
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "INSERT INTO documents (path, name, description, type, updated, tags, modified_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(path) DO UPDATE SET
+            name = excluded.name,
+            description = excluded.description,
+            type = excluded.type,
+            updated = excluded.updated,
+            tags = excluded.tags,
+            modified_at = excluded.modified_at",
+        params![
+            path_str,
+            meta.name,
+            meta.description,
+            meta.doc_type,
+            meta.updated,
+            meta.tags,
+            modified_str
+        ],
+    )?;
 
-        // 同步 FTS5 索引:对文本字段做 jieba 预分词。
-        // FTS5 无 ON CONFLICT UPDATE,用 delete-then-insert 模式更新。
-        use crate::fts::tokenize_for_fts;
-        conn.execute(
-            "DELETE FROM documents_fts WHERE path = ?1",
-            params![path_str],
-        )?;
-        conn.execute(
-            "INSERT INTO documents_fts (path, name, description, type, tags, content)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![
-                path_str,
-                tokenize_for_fts(&meta.name),
-                tokenize_for_fts(&meta.description),
-                meta.doc_type,
-                tokenize_for_fts(&meta.tags),
-                tokenize_for_fts(&body),
-            ],
-        )?;
-        Ok(())
-    })();
-    match result {
-        Ok(()) => {
-            // COMMIT 失败也必须 ROLLBACK,否则连接卡在打开事务,
-            // 后续所有 sync_file 的 BEGIN 会报 "cannot start a transaction
-            // within a transaction",整个 sync 静默失败。
-            if let Err(e) = conn.execute("COMMIT", []) {
-                let _ = conn.execute("ROLLBACK", []);
-                return Err(Box::from(e));
-            }
-            Ok(())
-        }
-        Err(e) => {
-            let _ = conn.execute("ROLLBACK", []);
-            Err(Box::from(e))
-        }
-    }
+    // 同步 FTS5 索引:对文本字段做 jieba 预分词。
+    // FTS5 无 ON CONFLICT UPDATE,用 delete-then-insert 模式更新。
+    use crate::fts::tokenize_for_fts;
+    tx.execute(
+        "DELETE FROM documents_fts WHERE path = ?1",
+        params![path_str],
+    )?;
+    tx.execute(
+        "INSERT INTO documents_fts (path, name, description, type, tags, content)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            path_str,
+            tokenize_for_fts(&meta.name),
+            tokenize_for_fts(&meta.description),
+            meta.doc_type,
+            tokenize_for_fts(&meta.tags),
+            tokenize_for_fts(&body),
+        ],
+    )?;
+    tx.commit()?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -819,5 +792,42 @@ mod boundary_unit_tests {
             Path::new("E:\\Repo"),
             Path::new("e:\\repo\\db\\wiki.db")
         ));
+    }
+
+    #[test]
+    fn normalize_legacy_separators_rolls_back_on_error() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE documents (path TEXT UNIQUE NOT NULL);
+             CREATE TABLE documents_fts (path TEXT);
+             INSERT INTO documents VALUES ('wiki\\a.md');
+             INSERT INTO documents_fts VALUES ('wiki\\a.md');
+             CREATE TRIGGER fail_upd BEFORE UPDATE ON documents
+             BEGIN SELECT RAISE(ABORT, 'boom_upd'); END;",
+        )
+        .unwrap();
+        normalize_legacy_separators(&conn);
+        assert!(conn.is_autocommit(), "失败后连接应已回滚并回到 autocommit 状态");
+        assert!(conn.execute("BEGIN", []).is_ok(), "后续 BEGIN 不应因事务泄漏失败");
+    }
+
+    #[test]
+    fn prune_orphans_rolls_back_on_error() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("wiki")).unwrap();
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE documents (path TEXT UNIQUE NOT NULL);
+             CREATE TABLE documents_fts (path TEXT);
+             INSERT INTO documents VALUES ('wiki/gone.md');
+             INSERT INTO documents_fts VALUES ('wiki/gone.md');
+             CREATE TRIGGER fail_del BEFORE DELETE ON documents
+             BEGIN SELECT RAISE(ABORT, 'boom_del'); END;",
+        )
+        .unwrap();
+        let pruned = prune_orphans(tmp.path(), &conn, &std::collections::HashSet::new());
+        assert_eq!(pruned, 0, "删除失败不应计入 pruned");
+        assert!(conn.is_autocommit(), "失败后连接应已回滚并回到 autocommit 状态");
+        assert!(conn.execute("BEGIN", []).is_ok(), "后续 BEGIN 不应因事务泄漏失败");
     }
 }

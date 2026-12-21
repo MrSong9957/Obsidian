@@ -49,10 +49,42 @@ pub fn parse(content: &str) -> (Frontmatter, String) {
         None => return (fm, content.to_string()), // 未闭合,回退
     };
 
-    // 解析 frontmatter 区间 (1..close) 的 key: value 行。
-    // 标准 5 字段单独存;其余键(source/aliases/confidence/status 等)
+    // 解析 frontmatter 区间 (1..close) 的 key: value 行及紧随其后的多行 YAML 列表(`  - item`)。
+    // 标准 5 字段单独存;其余键(source/title/aliases/confidence/status 等)
     // 收集到 extras,保证 serialize 往返不丢字段。
+    let mut active_list: Option<(String, Vec<String>)> = None;
+    let flush_list = |fm: &mut Frontmatter, list: &mut Option<(String, Vec<String>)>| {
+        if let Some((key, items)) = list.take() {
+            if !items.is_empty() {
+                let joined = items.join(", ");
+                if key == "tags" {
+                    fm.tags = joined;
+                } else {
+                    fm.extras.insert(key, joined);
+                }
+            }
+        }
+    };
+
     for line in &lines[1..close] {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        // 多行列表项(如 tags:\n  - Codex\n  - Agent)
+        if (line.starts_with(' ') || line.starts_with('\t')) && trimmed.starts_with('-') {
+            if let Some((_, items)) = &mut active_list {
+                let item = trimmed.strip_prefix('-').unwrap_or("").trim();
+                if !item.is_empty() {
+                    items.push(item.to_string());
+                }
+                continue;
+            }
+        }
+        // 非缩进新键出现时,先结算上一条多行列表
+        if !line.starts_with(' ') && !line.starts_with('\t') {
+            flush_list(&mut fm, &mut active_list);
+        }
         if let Some(colon_pos) = line.find(':') {
             let key = line[..colon_pos].trim();
             let value = line[colon_pos + 1..].trim();
@@ -61,12 +93,28 @@ pub fn parse(content: &str) -> (Frontmatter, String) {
                 "description" => fm.description = value.to_string(),
                 "type" => fm.doc_type = value.to_string(),
                 "updated" => fm.updated = value.to_string(),
+                "tags" if value.is_empty() => {
+                    active_list = Some(("tags".to_string(), Vec::new()));
+                }
                 "tags" => fm.tags = value.to_string(),
                 // 跳过空 key(缩进行如子映射)和注释
+                _ if !key.is_empty() && !key.starts_with('#') && value.is_empty() => {
+                    active_list = Some((key.to_string(), Vec::new()));
+                }
                 _ if !key.is_empty() && !key.starts_with('#') => {
                     fm.extras.insert(key.to_string(), value.to_string());
                 }
                 _ => {}
+            }
+        }
+    }
+    flush_list(&mut fm, &mut active_list);
+
+    // 兼容仅写 title 未写 name 的文档(如外部导入资料)
+    if fm.name.trim().is_empty() {
+        if let Some(title) = fm.extras.get("title") {
+            if !title.trim().is_empty() {
+                fm.name = title.clone();
             }
         }
     }
@@ -190,5 +238,24 @@ mod tests {
         let (fm2, _) = parse(&md);
         assert_eq!(fm2.extras.get("source").unwrap(), "[[doc.md]]");
         assert_eq!(fm2.extras.get("aliases").unwrap(), "别名");
+    }
+
+    #[test]
+    fn parse_multiline_yaml_lists_and_title_fallback() {
+        let content = "---\ntitle: 手册标题\naudience:\n  - 人类读者\n  - Agent\ntags:\n  - Codex\n  - 记忆系统\n  - SQLite\n---\n\n正文";
+        let (fm, body) = parse(content);
+        assert_eq!(fm.name, "手册标题", "无 name 时应回退使用 title");
+        assert_eq!(fm.tags, "Codex, 记忆系统, SQLite", "多行 tags 应合并保留");
+        assert_eq!(fm.extras.get("audience").unwrap(), "人类读者, Agent");
+        assert_eq!(fm.extras.get("title").unwrap(), "手册标题");
+        assert!(body.contains("正文"));
+    }
+
+    #[test]
+    fn parse_name_takes_precedence_over_title() {
+        let content = "---\nname: 主标题\ntitle: 备用标题\n---\n\n正文";
+        let (fm, _) = parse(content);
+        assert_eq!(fm.name, "主标题", "已有 name 时不应被 title 覆盖");
+        assert_eq!(fm.extras.get("title").unwrap(), "备用标题");
     }
 }

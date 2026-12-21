@@ -268,13 +268,13 @@ impl ServerHandler for WikiServer {
 /// 启动时校验 cwd 是否为合法 vault(含 wiki/ 或 sources/ 目录),
 /// 防止 MCP 客户端在错误目录拉起导致索引建在错误位置。
 pub async fn run() -> anyhow::Result<()> {
-    let vault_root = std::env::var("WIKI_VAULT_ROOT")
-        .or_else(|_| {
-            std::env::current_dir()?
-                .to_str()
-                .map(String::from)
-                .ok_or_else(|| anyhow::anyhow!("当前目录路径含非法字符"))
-        })?;
+    let vault_root = match std::env::var("WIKI_VAULT_ROOT") {
+        Ok(root) if !root.trim().is_empty() => root,
+        _ => std::env::current_dir()?
+            .to_str()
+            .map(String::from)
+            .ok_or_else(|| anyhow::anyhow!("当前目录路径含非法字符"))?,
+    };
 
     // 启动校验:vault 应含 wiki/ 或 sources/(典型 Obsidian 知识库结构)
     let has_wiki = std::path::Path::new(&vault_root).join("wiki").exists();
