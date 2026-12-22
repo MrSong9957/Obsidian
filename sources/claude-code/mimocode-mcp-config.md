@@ -4,7 +4,7 @@ description: MiMoCode 与 Claude Code 的 MCP 配置差异、wiki-query 接入�
 type: debugging-story
 updated: 2026-06-27
 tags: mimocode, mcp, wiki-query, configuration, troubleshooting
-source: [[sources/claude-code/mimocode-mcp-config-references.md]]
+source: "[[sources/claude-code/mimocode-mcp-config-references.md]]"
 ---
 
 # MiMoCode MCP 配置详解

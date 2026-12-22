@@ -4,7 +4,7 @@ description: MiMo Code 和 Claude Code 的流式处理架构、EventBus 模式�
 type: concept
 updated: 2026-06-27
 tags: mimocode, claude-code, streaming, architecture, event-bus
-source: [[sources/projects/ECC-MiMo-Code.md]]
+source: "[[sources/projects/ECC-MiMo-Code.md]]"
 ---
 
 # 流式架构模式

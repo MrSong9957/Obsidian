@@ -4,7 +4,7 @@ description: MiMo Code 系统提示词 4 层管道、权限系统、工具限制
 type: concept
 updated: 2026-06-27
 tags: mimocode, opencode, prompt, architecture, system-prompt
-source: [[sources/projects/ECC-MiMo-Code.md]]
+source: "[[sources/projects/ECC-MiMo-Code.md]]"
 ---
 
 # MiMo Code 提示词注入架构

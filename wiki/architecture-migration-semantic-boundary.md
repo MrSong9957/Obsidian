@@ -4,7 +4,7 @@ description: 从"renderer 控制视觉"迁移到"message store 控制语义"时,
 type: concept
 updated: 2026-07-23
 tags: [architecture, migration, semantic-boundary, tui, message-store, renderer, anti-pattern]
-source: [[sources/projects/mi-code/2026-07-23-message-store-semantic-boundary]]
+source: "[[sources/projects/mi-code/2026-07-23-message-store-semantic-boundary]]"
 ---
 
 # 架构迁移语义边界准则

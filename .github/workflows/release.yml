@@ -57,13 +57,13 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Build release binary
-        working-directory: db/wiki-query
+        working-directory: mcp/wiki-query
         run: cargo build --release --target ${{ matrix.target }}
 
       - name: Rename and stage artifact
         shell: bash
         run: |
-          mv "db/wiki-query/target/${{ matrix.target }}/release/${{ matrix.binary }}" "${{ matrix.artifact }}"
+          mv "mcp/wiki-query/target/${{ matrix.target }}/release/${{ matrix.binary }}" "${{ matrix.artifact }}"
           ls -lh "${{ matrix.artifact }}"
 
       - name: Upload to GitHub Release

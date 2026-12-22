@@ -4,7 +4,7 @@ description: MiMo Code 三层记忆文件结构、写入权限、搜索机制、
 type: concept
 updated: 2026-06-27
 tags: mimocode, opencode, memory, architecture, checkpoint
-source: [[sources/projects/ECC-MiMo-Code.md]]
+source: "[[sources/projects/ECC-MiMo-Code.md]]"
 ---
 
 # MiMo Code 记忆系统架构

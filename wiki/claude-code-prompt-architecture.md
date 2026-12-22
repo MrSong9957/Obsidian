@@ -4,7 +4,7 @@ description: Claude Code 10 层治理架构、系统提示词构造、自动模�
 type: concept
 updated: 2026-06-27
 tags: claude-code, prompt, architecture, system-prompt, permissions
-source: [[sources/claude-code/claude-code-references.md]]
+source: "[[sources/claude-code/claude-code-references.md]]"
 ---
 
 # Claude Code 提示词架构

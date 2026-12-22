@@ -20,7 +20,7 @@ printf '%s\n' "$out" | grep -iE 'credential|remote\.|url\.|insteadof|proxy' | ma
 say "-- 残留检测（凭据嵌入形态：user:pass@ 或裸 token）--"
 hits=$(git -C "$repo" config --get-regexp '^remote\.' 2>/dev/null | grep -E '://[^/@[:space:]]+:[^/@[:space:]]+@|(ghp|gho)_[A-Za-z0-9]{20,}')
 if [ -n "$hits" ]; then fail=1; printf '%s\n' "$hits" | mask; else say "配置检查: 干净"; fi
-hits2=$(grep -rlE 'ghp_[A-Za-z0-9]{36,}' "$repo" -g '!.git' 2>/dev/null)
+hits2=$(grep -rlE --exclude-dir=.git 'ghp_[A-Za-z0-9]{36,}' "$repo" 2>/dev/null)
 if [ -n "$hits2" ]; then fail=1; say "工作区含 36+ 位 token 形态（对照已知例外清单）:"; printf '%s\n' "$hits2" | mask; fi
 say "-- 连通性诊断（ls-remote，失败信息中的 URL 亦被脱敏）--"
 out=$(git -C "$repo" ls-remote --heads origin 2>&1) || fail=1

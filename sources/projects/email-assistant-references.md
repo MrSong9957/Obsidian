@@ -4,7 +4,7 @@ description: 开发历程、技术细节、QQ 邮箱特性、项目路线图 —
 type: concept
 updated: 2026-05-14
 tags: email, python, imap, smtp, debugging, roadmap, strategy
-source: [[sources/projects/email-assistant-journey.md]], [[sources/projects/project-roadmap.md]]
+source: "[[sources/projects/email-assistant-journey.md]], [[sources/projects/project-roadmap.md]]"
 aliases: [email-assistant-references]
 ---
 

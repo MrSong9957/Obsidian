@@ -66,7 +66,7 @@ CLAUDE.md 是 Claude Code 的原生指令文件，四个层级都认；AGENTS.md
 
 #### 直读不可用的会话
 
-版本 < v2.1.277；`/plugin` 停用内置插件；升级后首个会话（偶尔）；< v2.1.281 的 Bedrock / 关遥测会话。兜底统一是 `@AGENTS.md` import。[^1]
+版本 < v2.1.277；`/plugin` 停用内置插件；升级后首个会话（偶尔）；< v2.1.281 的 Bedrock / 关遥测会话。兜底统一是 `@AGENTS.md` import。[^1][^3]
 
 #### 加载顺序与合并
 

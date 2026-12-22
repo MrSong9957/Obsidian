@@ -4,7 +4,7 @@ description: 新项目初始化统一入口——Docker 容器启动、镜像配
 type: reference
 updated: 2026-11-16
 tags: docker, setup, claude-md, ecc, superpowers, configuration
-source: [[sources/claude-code/new-project-setup-references.md]]
+source: "[[sources/claude-code/new-project-setup-references.md]]"
 ---
 
 # 新项目开发环境初始化

@@ -4,7 +4,7 @@ description: Python 邮件助手 — Claude Code Skill，通过 IMAP/SMTP 连接
 type: concept
 updated: 2026-05-14
 tags: email, python, imap, smtp, skill, claude-code
-source: [[sources/projects/email-assistant-journey.md]], [[sources/projects/project-roadmap.md]]
+source: "[[sources/projects/email-assistant-journey.md]], [[sources/projects/project-roadmap.md]]"
 aliases: [邮件助手, email-assistant]
 ---
 

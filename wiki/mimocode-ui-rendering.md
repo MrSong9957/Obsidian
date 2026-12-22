@@ -4,7 +4,7 @@ description: MiMo Code 终端 UI 渲染架构、屏幕缓冲区系统、布局�
 type: concept
 updated: 2026-06-27
 tags: mimocode, ui, rendering, terminal, tui
-source: [[sources/projects/ECC-MiMo-Code.md]]
+source: "[[sources/projects/ECC-MiMo-Code.md]]"
 ---
 
 # MiMo Code UI 渲染管道

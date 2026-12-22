@@ -344,8 +344,13 @@ def normalize_frontmatter(text: str, file_mtime: datetime) -> tuple[str, list[st
     if not changed:
         return None  # 无实质改动,不动文件(避免纯空白差异误改)
 
-    # 重建 frontmatter 块
-    new_fm = "---\n" + "\n".join(f"{k}: {v}" for k, v in ordered) + "\n---\n\n"
+    # 重建 frontmatter 块（含 wikilink 的 source 保留双引号，防 YAML 解析为嵌套列表）
+    def _fmt(k: str, v: str) -> str:
+        if k == "source" and "[[" in v and not (len(v) >= 2 and v[0] == v[-1] and v[0] in ('"', "'")):
+            return f'"{v}"'
+        return v
+
+    new_fm = "---\n" + "\n".join(f"{k}: {_fmt(k, v)}" for k, v in ordered) + "\n---\n\n"
     new_text = new_fm + body
     return new_text, changed
 
