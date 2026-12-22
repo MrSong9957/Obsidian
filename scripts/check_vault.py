@@ -4,6 +4,9 @@
 Usage:
   python scripts/check_vault.py --staged [--vault PATH]
   python scripts/check_vault.py --all [--vault PATH]
+
+Note: In --staged mode, file contents and index layout are read from the Git index
+(not the working tree), except `cargo test` which executes in the working tree.
 """
 from __future__ import annotations
 
@@ -43,12 +46,13 @@ TOKEN_PATTERNS = [
     re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}"),
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),
 ]
-REMOTE_CREDS_RE = re.compile(r"https?://[^/\s:@]+:[^/\s@]+@")
+REMOTE_CREDS_RE = re.compile(r"https?://[^/\s@]+@")
 HTML_TAG_RE = re.compile(
     r"</?(?:div|span|p|br|hr|table|tr|td|th|ul|ol|li|h[1-6]|img|a|b|i|em|"
     r"strong|details|summary|sup|sub|pre|code|blockquote|font|center|style|script)\b[^>]*>",
     re.IGNORECASE,
 )
+INLINE_CODE_RE = re.compile(r"(`+)(?!`)(.*?)(?<!`)\1(?!`)")
 PLACEHOLDER_TARGETS = {
     "",
     "文件名",
@@ -82,7 +86,7 @@ def mask_secrets(text: str) -> str:
         r"\1_[REDACTED]",
         text,
     )
-    return re.sub(r"(https?://[^/@\s]+:)[^/@\s]+@", r"\1[REDACTED]@", text)
+    return re.sub(r"(https?://)[^/@\s]+@", r"\1[REDACTED]@", text)
 
 
 def run_git(vault: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -102,8 +106,95 @@ def run_git(vault: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
     )
 
 
-def is_skipped(rel: Path) -> bool:
-    return any(part in SKIP_DIR_NAMES for part in rel.parts)
+def is_skipped(rel: Path | str) -> bool:
+    parts = Path(rel).parts
+    return any(part in SKIP_DIR_NAMES for part in parts)
+
+
+class Snapshot:
+    """Unified read-only view over either Git index (--staged) or working tree (--all)."""
+
+    def __init__(self, vault: Path, staged: bool) -> None:
+        self.vault = vault
+        self.staged = staged
+        self._text_cache: dict[str, str | None] = {}
+        self._files: set[str] | None = None
+        self._dirs: set[str] | None = None
+        self._by_stem: dict[str, list[str]] | None = None
+
+    def _load_entries(self) -> tuple[set[str], set[str]]:
+        if self._files is not None and self._dirs is not None:
+            return self._files, self._dirs
+        files: set[str] = set()
+        dirs: set[str] = set()
+        if self.staged:
+            cp = run_git(self.vault, ["ls-files"])
+            if cp.returncode != 0:
+                raise RuntimeError(f"git ls-files 失败: {mask_secrets(cp.stderr.strip())}")
+            for line in cp.stdout.splitlines():
+                rel = line.strip().replace("\\", "/")
+                if not rel:
+                    continue
+                files.add(rel)
+                p = Path(rel)
+                for parent in p.parents:
+                    ps = parent.as_posix()
+                    if ps != ".":
+                        dirs.add(ps)
+        else:
+            for p in self.vault.rglob("*"):
+                rel = p.relative_to(self.vault)
+                if ".git" in rel.parts:
+                    continue
+                posix = rel.as_posix()
+                if p.is_file():
+                    files.add(posix)
+                elif p.is_dir():
+                    dirs.add(posix)
+        self._files = files
+        self._dirs = dirs
+        return files, dirs
+
+    def list_files(self) -> list[str]:
+        files, _ = self._load_entries()
+        return sorted(files)
+
+    def has_file(self, rel_posix: str) -> bool:
+        files, _ = self._load_entries()
+        return rel_posix in files
+
+    def has_dir(self, rel_posix: str) -> bool:
+        _, dirs = self._load_entries()
+        return rel_posix.rstrip("/") in dirs
+
+    def exists(self, rel_posix: str) -> bool:
+        key = rel_posix.rstrip("/")
+        return self.has_file(key) or self.has_dir(key)
+
+    def read_text(self, rel_posix: str) -> str | None:
+        if rel_posix in self._text_cache:
+            return self._text_cache[rel_posix]
+        if self.staged:
+            cp = run_git(self.vault, ["show", f":{rel_posix}"])
+            val = cp.stdout if cp.returncode == 0 else None
+        else:
+            p = self.vault / rel_posix
+            val = p.read_text(encoding="utf-8", errors="replace") if p.is_file() else None
+        self._text_cache[rel_posix] = val
+        return val
+
+    def stem_index(self) -> dict[str, list[str]]:
+        if self._by_stem is not None:
+            return self._by_stem
+        by_stem: dict[str, list[str]] = defaultdict(list)
+        for rel in self.list_files():
+            if not rel.lower().endswith(".md") or is_skipped(rel):
+                continue
+            p = Path(rel)
+            by_stem[p.stem.lower()].append(rel)
+            by_stem[p.name.lower()].append(rel)
+        self._by_stem = by_stem
+        return by_stem
 
 
 def strip_code(text: str) -> str:
@@ -122,9 +213,10 @@ def strip_code(text: str) -> str:
                 fence_len = len(m.group(1))
                 out.append("")
                 continue
-            out.append(re.sub(r"`[^`]*`", "", line))
+            out.append(INLINE_CODE_RE.sub("", line))
         else:
-            if s.startswith(fence_char * fence_len):
+            # CommonMark: closing fence contains only the same char (>= opening len) + optional whitespace
+            if re.match(rf"^{re.escape(fence_char)}{{{fence_len},}}\s*$", s):
                 in_fence = False
                 fence_char = ""
                 fence_len = 0
@@ -142,7 +234,7 @@ def strip_html_comments(text: str) -> str:
 
 
 def parse_frontmatter(text: str) -> tuple[bool, dict[str, tuple[str, int]]]:
-    """Return (has_fm, {key: (raw_value_or_nonempty_marker, line_no)})."""
+    """Return (has_fm, {key: (raw_value_or_multiline_block, line_no)})."""
     norm = text.replace("\r\n", "\n")
     m = re.match(r"^---\n(.*?)\n---(?:\n|$)", norm, re.DOTALL)
     if not m:
@@ -161,7 +253,6 @@ def parse_frontmatter(text: str) -> tuple[bool, dict[str, tuple[str, int]]]:
         val = kv.group(2).strip()
         line_no = i + 2  # line 1 is opening ---
         if not val:
-            # Check subsequent indented YAML list/map items
             j = i + 1
             sub_items: list[str] = []
             while j < len(lines) and (lines[j].startswith((" ", "\t")) or not lines[j].strip()):
@@ -176,21 +267,77 @@ def parse_frontmatter(text: str) -> tuple[bool, dict[str, tuple[str, int]]]:
     return True, fields
 
 
-def build_stem_index(vault: Path) -> dict[str, list[Path]]:
-    by_stem: dict[str, list[Path]] = defaultdict(list)
-    for p in vault.rglob("*.md"):
-        if not p.is_file():
-            continue
-        rel = p.relative_to(vault)
-        if is_skipped(rel):
-            continue
-        by_stem[p.stem.lower()].append(p)
-        by_stem[p.name.lower()].append(p)
-    return by_stem
+def is_quoted_scalar(val: str) -> bool:
+    return re.match(r'^("[^"]*"|\'[^\']*\')(?:\s+#.*)?$', val.strip()) is not None
+
+
+def split_flow_list(raw: str) -> list[str]:
+    """Split a YAML flow list inner string on top-level commas, respecting quotes."""
+    items: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    for ch in raw:
+        if quote:
+            buf.append(ch)
+            if ch == quote:
+                quote = None
+        else:
+            if ch in ('"', "'"):
+                quote = ch
+                buf.append(ch)
+            elif ch == ",":
+                part = "".join(buf).strip()
+                if part:
+                    items.append(part)
+                buf = []
+            else:
+                buf.append(ch)
+    tail = "".join(buf).strip()
+    if tail:
+        items.append(tail)
+    return items
+
+
+def check_source_quoting(rel: str, src_raw: str, src_line: int) -> list[Issue]:
+    issues: list[Issue] = []
+    stripped = src_raw.strip()
+    # Multiline YAML block list (e.g. source: on src_line, items starting at src_line + 1)
+    if "\n" in stripped or stripped.startswith("- "):
+        for offset, item_line in enumerate(stripped.splitlines()):
+            m = re.match(r"^-\s+(.+)$", item_line.strip())
+            if not m:
+                continue
+            item = m.group(1).strip()
+            if "[[" in item and not is_quoted_scalar(item):
+                issues.append(Issue(
+                    "frontmatter", rel, src_line + 1 + offset,
+                    "source 列表项含 [[wikilink]] 但未加引号（YAML 会解析为嵌套列表）",
+                    f'将该项改为双引号包裹，例如 - "{item}"',
+                ))
+        return issues
+    # YAML flow list (e.g. ["[[sources/a.md]]"] # note), distinct from unquoted [[...]]
+    flow_m = re.match(r"^\[(.*)\](?:\s+#.*)?$", stripped) if not stripped.startswith("[[") else None
+    if flow_m:
+        for item in split_flow_list(flow_m.group(1)):
+            if "[[" in item and not is_quoted_scalar(item):
+                issues.append(Issue(
+                    "frontmatter", rel, src_line,
+                    "source 列表项含 [[wikilink]] 但未加引号（YAML 会解析为嵌套列表）",
+                    f'将该项改为双引号包裹，例如 "{item}"',
+                ))
+        return issues
+    # Plain scalar
+    if "[[" in stripped and not is_quoted_scalar(stripped):
+        issues.append(Issue(
+            "frontmatter", rel, src_line,
+            "source 含 [[wikilink]] 但未加引号（YAML 会解析为嵌套列表）",
+            f'用双引号包裹，例如 source: "{stripped}"',
+        ))
+    return issues
 
 
 def get_staged_changes(vault: Path) -> list[tuple[str, str, str | None]]:
-    """Return list of (status, path, old_path_if_rename)."""
+    """Return list of (status, path, old_path_if_rename_or_copy)."""
     cp = run_git(vault, ["diff", "--cached", "--name-status", "-M"])
     if cp.returncode != 0:
         raise RuntimeError(f"git diff --cached 失败: {mask_secrets(cp.stderr.strip())}")
@@ -200,32 +347,50 @@ def get_staged_changes(vault: Path) -> list[tuple[str, str, str | None]]:
             continue
         parts = line.split("\t")
         status = parts[0]
-        if status.startswith("R") and len(parts) >= 3:
+        if status[0] in ("R", "C") and len(parts) >= 3:
             changes.append((status, parts[2], parts[1]))
         elif len(parts) >= 2:
             changes.append((status, parts[1], None))
     return changes
 
 
-def check_sources_layout(vault: Path) -> list[Issue]:
+def check_sources_layout(snap: Snapshot) -> list[Issue]:
     issues: list[Issue] = []
-    sources = vault / "sources"
-    if not sources.is_dir():
-        return issues
-    for entry in sorted(sources.iterdir()):
-        rel = f"sources/{entry.name}"
-        if entry.is_file() and entry.name != "_index.md":
-            issues.append(Issue(
-                "sources-layout", rel, 0,
-                "sources/ 根目录除 _index.md 外禁放文件",
-                "按 frontmatter 的 tags/description 移入 sources/<白名单子目录>/",
-            ))
-        elif entry.is_dir() and entry.name not in ALLOWED_SOURCE_DIRS:
-            issues.append(Issue(
-                "sources-layout", rel, 0,
-                f"子目录不在白名单内: {entry.name}",
-                f"归入 {sorted(ALLOWED_SOURCE_DIRS)} 之一，或先与用户确认新增分类",
-            ))
+    seen_files: set[str] = set()
+    seen_dirs: set[str] = set()
+    for rel in snap.list_files():
+        parts = Path(rel).parts
+        if not parts or parts[0] != "sources" or len(parts) < 2:
+            continue
+        if len(parts) == 2:
+            name = parts[1]
+            if name != "_index.md" and name not in seen_files:
+                seen_files.add(name)
+                issues.append(Issue(
+                    "sources-layout", f"sources/{name}", 0,
+                    "sources/ 根目录除 _index.md 外禁放文件",
+                    "按 frontmatter 的 tags/description 移入 sources/<白名单子目录>/",
+                ))
+        else:
+            subdir = parts[1]
+            if subdir not in ALLOWED_SOURCE_DIRS and subdir not in seen_dirs:
+                seen_dirs.add(subdir)
+                issues.append(Issue(
+                    "sources-layout", f"sources/{subdir}", 0,
+                    f"子目录不在白名单内: {subdir}",
+                    f"归入 {sorted(ALLOWED_SOURCE_DIRS)} 之一，或先与用户确认新增分类",
+                ))
+    # Also catch empty unknown directories in --all mode
+    if not snap.staged:
+        sources = snap.vault / "sources"
+        if sources.is_dir():
+            for entry in sorted(sources.iterdir()):
+                if entry.is_dir() and entry.name not in ALLOWED_SOURCE_DIRS and entry.name not in seen_dirs:
+                    issues.append(Issue(
+                        "sources-layout", f"sources/{entry.name}", 0,
+                        f"子目录不在白名单内: {entry.name}",
+                        f"归入 {sorted(ALLOWED_SOURCE_DIRS)} 之一，或先与用户确认新增分类",
+                    ))
     return issues
 
 
@@ -233,6 +398,7 @@ def check_protected_paths(changes: list[tuple[str, str, str | None]]) -> list[Is
     issues: list[Issue] = []
     for status, path, old_path in changes:
         norm = path.replace("\\", "/")
+        old_norm = old_path.replace("\\", "/") if old_path else ""
         if status == "D" and norm.startswith(("sources/", "templates/")):
             issues.append(Issue(
                 "protected-paths", norm, 0,
@@ -245,28 +411,34 @@ def check_protected_paths(changes: list[tuple[str, str, str | None]]) -> list[Is
                 "禁止在 templates/ 下新建文件",
                 "移出 templates/ 或取消暂存",
             ))
-        elif status.startswith("R") and old_path:
-            old_norm = old_path.replace("\\", "/")
-            if old_norm.startswith("sources/") and not norm.startswith("sources/"):
+        elif status[0] in ("R", "C") and old_norm:
+            if status.startswith("R") and old_norm.startswith("sources/") and not norm.startswith("sources/"):
                 issues.append(Issue(
                     "protected-paths", old_norm, 0,
                     f"禁止将 sources/ 文件移出 sources/（目标: {norm}）",
                     "仅允许在 sources/ 子目录间迁移",
                 ))
-            elif old_norm.startswith("templates/") and not norm.startswith("templates/"):
+            elif status.startswith("R") and old_norm.startswith("templates/") and not norm.startswith("templates/"):
                 issues.append(Issue(
                     "protected-paths", old_norm, 0,
                     f"禁止将 templates/ 文件移出 templates/（目标: {norm}）",
                     "恢复原路径",
                 ))
+            if norm.startswith("templates/") and not old_norm.startswith("templates/"):
+                issues.append(Issue(
+                    "protected-paths", norm, 0,
+                    f"禁止通过移动/复制在 templates/ 下新增文件（来源: {old_norm}）",
+                    "取消暂存或改放其他目录",
+                ))
     return issues
 
 
-def check_frontmatter(vault: Path, targets: list[Path]) -> list[Issue]:
+def check_frontmatter(snap: Snapshot, targets: list[str]) -> list[Issue]:
     issues: list[Issue] = []
-    for p in targets:
-        rel = p.relative_to(vault).as_posix()
-        text = p.read_text(encoding="utf-8", errors="replace")
+    for rel in targets:
+        text = snap.read_text(rel)
+        if text is None:
+            continue
         has_fm, fm = parse_frontmatter(text)
         if not has_fm:
             issues.append(Issue(
@@ -275,13 +447,12 @@ def check_frontmatter(vault: Path, targets: list[Path]) -> list[Issue]:
                 "在文件开头补齐 --- 包裹的 frontmatter",
             ))
             continue
-        is_wiki = rel.startswith("wiki/")
-        if is_wiki:
+        if rel.startswith("wiki/"):
             for req in ("name", "description", "source"):
-                val = fm.get(req, ("", 1))[0].strip()
-                if not val:
+                val, line_no = fm.get(req, ("", 1))
+                if not val.strip():
                     issues.append(Issue(
-                        "frontmatter", rel, fm.get(req, ("", 1))[1],
+                        "frontmatter", rel, line_no,
                         f"Wiki 页面缺少必填字段 {req}",
                         f"在 frontmatter 补填非空的 {req}",
                     ))
@@ -296,42 +467,81 @@ def check_frontmatter(vault: Path, targets: list[Path]) -> list[Issue]:
                 ))
         if "source" in fm:
             src_raw, src_line = fm["source"]
-            quoted_ok = re.match(r'^("[^"]*"|\'[^\']*\')(?:\s+#.*)?$', src_raw) is not None
-            if "[[" in src_raw and not quoted_ok:
-                issues.append(Issue(
-                    "frontmatter", rel, src_line,
-                    "source 含 [[wikilink]] 但未加引号（YAML 会解析为嵌套列表）",
-                    f'用双引号包裹，例如 source: "{src_raw}"',
-                ))
+            issues.extend(check_source_quoting(rel, src_raw, src_line))
     return issues
 
 
-def resolve_wiki_target(
-    vault: Path,
-    src_file: Path,
-    raw_target: str,
-    by_stem: dict[str, list[Path]],
-) -> Path | None:
+def _norm_rel(path_str: str) -> str:
+    """Normalize a relative POSIX path without collapsing leading dot-dirs like .claude/."""
+    cleaned = re.sub(r"^(?:\./)+", "", path_str.replace("\\", "/"))
+    parts: list[str] = []
+    for part in cleaned.split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if parts and parts[-1] != "..":
+                parts.pop()
+            else:
+                parts.append("..")
+        else:
+            parts.append(part)
+    return "/".join(parts)
+
+
+def _join_rel(base_dir: str, rel_target: str) -> str | None:
+    joined = _norm_rel(f"{base_dir}/{rel_target}" if base_dir else rel_target)
+    if joined == ".." or joined.startswith("../"):
+        return None
+    return joined
+
+
+def resolve_wiki_target(snap: Snapshot, src_rel: str, raw_target: str) -> str | None:
     target = raw_target.replace("\\|", "|").split("|", 1)[0].split("#", 1)[0].strip()
-    t_norm = target.replace("\\", "/").lstrip("./")
+    t_norm = re.sub(r"^(?:\./)+", "", target.replace("\\", "/"))
+    src_parent = Path(src_rel).parent.as_posix()
+    src_parent = "" if src_parent == "." else src_parent
+
     if t_norm.endswith("/"):
-        d = vault / t_norm
-        return d if d.is_dir() else None
-    for cand in (vault / t_norm, vault / f"{t_norm}.md", src_file.parent / t_norm, src_file.parent / f"{t_norm}.md"):
-        if cand.exists():
+        rel_dir = _join_rel(src_parent, t_norm)
+        if rel_dir and snap.has_dir(rel_dir):
+            return rel_dir
+        if not t_norm.startswith("../"):
+            root_dir = _norm_rel(t_norm)
+            if root_dir and not root_dir.startswith("..") and snap.has_dir(root_dir):
+                return root_dir
+        return None
+
+    cands: list[str] = []
+    # Check relative to source file first (mandatory when using ../)
+    for suffix in ("", ".md"):
+        rel_c = _join_rel(src_parent, f"{t_norm}{suffix}")
+        if rel_c:
+            cands.append(rel_c)
+    if not t_norm.startswith("../"):
+        for suffix in ("", ".md"):
+            root_c = _norm_rel(f"{t_norm}{suffix}")
+            if root_c and not root_c.startswith(".."):
+                cands.append(root_c)
+    for cand in cands:
+        if snap.exists(cand):
             return cand
     if "/" not in t_norm:
+        by_stem = snap.stem_index()
         matches = by_stem.get(t_norm.lower()) or by_stem.get(f"{t_norm.lower()}.md")
         if matches:
             return matches[0]
     return None
 
 
-def check_links(vault: Path, targets: list[Path], by_stem: dict[str, list[Path]]) -> list[Issue]:
+def check_links(snap: Snapshot, targets: list[str]) -> list[Issue]:
     issues: list[Issue] = []
-    for p in targets:
-        rel = p.relative_to(vault).as_posix()
-        cleaned = strip_code(p.read_text(encoding="utf-8", errors="replace"))
+    for rel in targets:
+        text = snap.read_text(rel)
+        if text is None:
+            continue
+        src_parent = Path(rel).parent.as_posix()
+        src_parent = "" if src_parent == "." else src_parent
+        cleaned = strip_code(text)
         for line_no, line in enumerate(cleaned.splitlines(), 1):
             for m in re.finditer(r"\[\[([^\]]+)\]\]", line):
                 raw = m.group(1)
@@ -342,7 +552,7 @@ def check_links(vault: Path, targets: list[Path], by_stem: dict[str, list[Path]]
                     or target.startswith("~")
                 ):
                     continue
-                if resolve_wiki_target(vault, p, raw, by_stem) is None:
+                if resolve_wiki_target(snap, rel, raw) is None:
                     issues.append(Issue(
                         "links", rel, line_no,
                         f"断链 [[{raw}]]",
@@ -355,9 +565,15 @@ def check_links(vault: Path, targets: list[Path], by_stem: dict[str, list[Path]]
                 url_path = unquote(url.split("#", 1)[0].split(" ", 1)[0].strip())
                 if not url_path or any(ch in url_path for ch in ("{", "}", "<", ">")):
                     continue
-                c1 = p.parent / url_path
-                c2 = vault / url_path.lstrip("/")
-                if not (c1.exists() or c2.exists()):
+                exists = False
+                rel_c = _join_rel(src_parent, url_path)
+                if rel_c and snap.exists(rel_c):
+                    exists = True
+                if not exists and not url_path.startswith("../"):
+                    root_c = _norm_rel(url_path.lstrip("/"))
+                    if root_c and not root_c.startswith("..") and snap.exists(root_c):
+                        exists = True
+                if not exists:
                     issues.append(Issue(
                         "links", rel, line_no,
                         f"断链 ({url_path})",
@@ -366,18 +582,21 @@ def check_links(vault: Path, targets: list[Path], by_stem: dict[str, list[Path]]
     return issues
 
 
-def check_workflow_paths(vault: Path, workflow_files: list[Path]) -> list[Issue]:
+def check_workflow_paths(snap: Snapshot, workflow_files: list[str]) -> list[Issue]:
     issues: list[Issue] = []
-    for p in workflow_files:
-        rel = p.relative_to(vault).as_posix()
-        for line_no, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+    for rel in workflow_files:
+        text = snap.read_text(rel)
+        if text is None:
+            continue
+        for line_no, line in enumerate(text.splitlines(), 1):
             m = re.match(r"^\s*(?:-\s+)?working-directory:\s*['\"]?([^'\"\s#]+)['\"]?", line)
             if not m:
                 continue
             target = m.group(1)
             if "${{" in target:
                 continue
-            if not (vault / target).exists():
+            norm = _norm_rel(target)
+            if not norm or norm.startswith("..") or not snap.exists(norm):
                 issues.append(Issue(
                     "workflow-path", rel, line_no,
                     f"working-directory 不存在: {target}",
@@ -386,33 +605,33 @@ def check_workflow_paths(vault: Path, workflow_files: list[Path]) -> list[Issue]
     return issues
 
 
-def check_wiki_index(vault: Path) -> list[Issue]:
-    issues: list[Issue] = []
-    wiki_dir = vault / "wiki"
-    idx = wiki_dir / "_index.md"
-    if not wiki_dir.is_dir():
-        return issues
-    if not idx.is_file():
+def check_wiki_index(snap: Snapshot) -> list[Issue]:
+    idx_text = snap.read_text("wiki/_index.md")
+    if idx_text is None:
         return [Issue("wiki-index", "wiki/_index.md", 0, "缺少 wiki/_index.md", "运行 scripts/regenerate_index.py index 生成")]
-    idx_text = idx.read_text(encoding="utf-8", errors="replace")
-    for p in sorted(wiki_dir.glob("*.md")):
-        if p.name == "_index.md":
+    issues: list[Issue] = []
+    for rel in snap.list_files():
+        parts = Path(rel).parts
+        if len(parts) != 2 or parts[0] != "wiki" or not rel.endswith(".md") or parts[1] == "_index.md":
             continue
-        stem = p.stem
-        if f"wiki/{stem}" not in idx_text and f"[[{stem}" not in idx_text:
+        stem = Path(rel).stem
+        pat = re.compile(rf"\[\[(?:wiki/)?{re.escape(stem)}(?:\.md)?(?:\\?\||#|\])")
+        if not pat.search(idx_text):
             issues.append(Issue(
-                "wiki-index", f"wiki/{p.name}", 0,
+                "wiki-index", rel, 0,
                 "未在 wiki/_index.md 登记",
                 "在 wiki/_index.md 补充该页面条目，或运行 python scripts/regenerate_index.py index",
             ))
     return issues
 
 
-def check_footnotes(vault: Path, wiki_files: list[Path], by_stem: dict[str, list[Path]]) -> list[Issue]:
+def check_footnotes(snap: Snapshot, wiki_files: list[str]) -> list[Issue]:
     issues: list[Issue] = []
-    for p in wiki_files:
-        rel = p.relative_to(vault).as_posix()
-        cleaned = strip_code(p.read_text(encoding="utf-8", errors="replace"))
+    for rel in wiki_files:
+        text = snap.read_text(rel)
+        if text is None:
+            continue
+        cleaned = strip_code(text)
         refs: dict[str, int] = {}
         defs: dict[str, tuple[str, int]] = {}
         for line_no, line in enumerate(cleaned.splitlines(), 1):
@@ -440,15 +659,17 @@ def check_footnotes(vault: Path, wiki_files: list[Path], by_stem: dict[str, list
                 continue
             raw_link = wm.group(1)
             link_target = raw_link.replace("\\|", "|").split("|", 1)[0].split("#", 1)[0].strip()
-            resolved = resolve_wiki_target(vault, p, raw_link, by_stem)
+            resolved = resolve_wiki_target(snap, rel, raw_link)
             points_to_sources = link_target.replace("\\", "/").startswith("sources/") or (
                 resolved is not None
-                and resolved.is_file()
-                and resolved.relative_to(vault).parts[0] == "sources"
+                and snap.has_file(resolved)
+                and Path(resolved).parts[0] == "sources"
             )
             if not points_to_sources:
                 continue
-            lm = re.search(r"L(\d+)(?:-L?(\d+))?", body)
+            # Search strictly after the [[...]] link so filenames like L99-guide.md aren't misread
+            after_link = body[wm.end():]
+            lm = re.search(r"\bL(\d+)(?:-L?(\d+))?\b", after_link)
             if not lm:
                 issues.append(Issue(
                     "footnotes", rel, line_no,
@@ -456,25 +677,29 @@ def check_footnotes(vault: Path, wiki_files: list[Path], by_stem: dict[str, list
                     f"按格式 [^{k}]: [[文件名]] L起始行-结束行 — 说明 补充真实行号",
                 ))
                 continue
-            if resolved is not None and resolved.is_file():
-                max_line = len(resolved.read_text(encoding="utf-8", errors="replace").splitlines())
-                end_line = int(lm.group(2) or lm.group(1))
+            if resolved is not None and snap.has_file(resolved):
+                t_text = snap.read_text(resolved)
+                if t_text is None:
+                    continue
+                max_line = len(t_text.splitlines())
                 start_line = int(lm.group(1))
+                end_line = int(lm.group(2) or lm.group(1))
                 if start_line < 1 or end_line > max_line or start_line > end_line:
-                    target_rel = resolved.relative_to(vault).as_posix()
                     issues.append(Issue(
                         "footnotes", rel, line_no,
-                        f"脚注 [^{k}] 行号 L{start_line}-{end_line} 越界（{target_rel} 共 {max_line} 行）",
+                        f"脚注 [^{k}] 行号 L{start_line}-{end_line} 越界（{resolved} 共 {max_line} 行）",
                         "重新核对原文并修正行号",
                     ))
     return issues
 
 
-def check_html_tags(vault: Path, targets: list[Path]) -> list[Issue]:
+def check_html_tags(snap: Snapshot, targets: list[str]) -> list[Issue]:
     issues: list[Issue] = []
-    for p in targets:
-        rel = p.relative_to(vault).as_posix()
-        cleaned = strip_html_comments(strip_code(p.read_text(encoding="utf-8", errors="replace")))
+    for rel in targets:
+        text = snap.read_text(rel)
+        if text is None:
+            continue
+        cleaned = strip_html_comments(strip_code(text))
         for line_no, line in enumerate(cleaned.splitlines(), 1):
             m = HTML_TAG_RE.search(line)
             if m:
@@ -488,13 +713,25 @@ def check_html_tags(vault: Path, targets: list[Path]) -> list[Issue]:
 
 def check_git_config_creds(vault: Path) -> list[Issue]:
     issues: list[Issue] = []
-    cp_helper = run_git(vault, ["config", "--get", "credential.helper"])
-    if cp_helper.returncode == 0 and cp_helper.stdout.strip().lower() == "store":
-        issues.append(Issue(
-            "credentials", ".git/config", 0,
-            "检测到明文凭据存储 credential.helper=store",
-            "改为系统凭据管理器（本机为 credential.helper=manager）",
-        ))
+    cp_helper = run_git(vault, ["config", "--get-regexp", r"^credential(\..+)?\.helper$"])
+    if cp_helper.returncode == 0:
+        effective: dict[str, list[str]] = defaultdict(list)
+        for line in cp_helper.stdout.splitlines():
+            parts = line.split(None, 1)
+            key = parts[0].lower()
+            val = parts[1].strip().lower() if len(parts) > 1 else ""
+            if val == "":
+                effective[key] = []  # Git resets inherited helpers on empty value
+            else:
+                effective[key].append(val)
+        for key, vals in effective.items():
+            for val in vals:
+                if val == "store" or val.startswith("store "):
+                    issues.append(Issue(
+                        "credentials", ".git/config", 0,
+                        f"检测到明文凭据存储 {key}={val}",
+                        "改为系统凭据管理器（本机为 credential.helper=manager）",
+                    ))
     cp_rem = run_git(vault, ["config", "--get-regexp", r"^remote\..*\.url$"])
     if cp_rem.returncode == 0:
         for line in cp_rem.stdout.splitlines():
@@ -515,15 +752,24 @@ def check_staged_tokens(vault: Path) -> list[Issue]:
         return issues
     current_file = ""
     cur_line = 0
+    old_rem = 0
+    new_rem = 0
+    in_hunk = False
     for line in cp.stdout.splitlines():
-        if line.startswith("+++ b/"):
-            current_file = line[6:]
+        if not in_hunk:
+            if line.startswith("+++ b/"):
+                current_file = line[6:].rstrip("\t")
+            elif line.startswith("+++ /dev/null"):
+                current_file = ""
+            elif line.startswith("@@ "):
+                hm = re.search(r"-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?", line)
+                if hm:
+                    old_rem = int(hm.group(2)) if hm.group(2) is not None else 1
+                    cur_line = int(hm.group(3))
+                    new_rem = int(hm.group(4)) if hm.group(4) is not None else 1
+                    in_hunk = old_rem > 0 or new_rem > 0
             continue
-        if line.startswith("@@ "):
-            hm = re.search(r"\+(\d+)", line)
-            cur_line = int(hm.group(1)) if hm else 0
-            continue
-        if line.startswith("+") and not line.startswith("+++"):
+        if line.startswith("+"):
             added = line[1:]
             for pat in TOKEN_PATTERNS:
                 if pat.search(added):
@@ -534,6 +780,15 @@ def check_staged_tokens(vault: Path) -> list[Issue]:
                     ))
                     break
             cur_line += 1
+            new_rem -= 1
+        elif line.startswith("-"):
+            old_rem -= 1
+        elif line.startswith(" "):
+            cur_line += 1
+            old_rem -= 1
+            new_rem -= 1
+        if old_rem <= 0 and new_rem <= 0:
+            in_hunk = False
     return issues
 
 
@@ -543,7 +798,10 @@ def check_all_tokens(vault: Path) -> list[Issue]:
         if not p.is_file():
             continue
         rel = p.relative_to(vault)
-        if any(part in {".git", "__pycache__", "node_modules", "target"} for part in rel.parts) or p.suffix.lower() in BINARY_SUFFIXES:
+        if (
+            any(part in {".git", "__pycache__", "node_modules", "target"} for part in rel.parts)
+            or p.suffix.lower() in BINARY_SUFFIXES
+        ):
             continue
         try:
             text = p.read_text(encoding="utf-8", errors="ignore")
@@ -561,12 +819,12 @@ def check_all_tokens(vault: Path) -> list[Issue]:
     return issues
 
 
-def check_memory_limits(vault: Path) -> list[Issue]:
-    mem = vault / "MEMORY.md"
-    if not mem.is_file():
+def check_memory_limits(snap: Snapshot) -> list[Issue]:
+    text = snap.read_text("MEMORY.md")
+    if text is None:
         return []
     issues: list[Issue] = []
-    lines = mem.read_text(encoding="utf-8", errors="replace").splitlines()
+    lines = text.splitlines()
     if len(lines) > 200:
         issues.append(Issue(
             "memory-limit", "MEMORY.md", len(lines),
@@ -612,94 +870,106 @@ def check_wiki_query_tests(vault: Path) -> list[Issue]:
 
 
 def collect_issues(vault: Path, mode: str) -> list[Issue]:
+    staged = mode == "staged"
+    snap = Snapshot(vault, staged=staged)
     issues: list[Issue] = []
-    by_stem = build_stem_index(vault)
 
-    issues.extend(check_sources_layout(vault))
+    issues.extend(check_sources_layout(snap))
     issues.extend(check_git_config_creds(vault))
 
-    if mode == "staged":
+    if staged:
         changes = get_staged_changes(vault)
         issues.extend(check_protected_paths(changes))
         issues.extend(check_staged_tokens(vault))
 
-        existing_paths = [
-            vault / path
+        existing_rels = [
+            path.replace("\\", "/")
             for status, path, _ in changes
-            if status != "D" and (vault / path).is_file()
+            if status != "D" and snap.has_file(path.replace("\\", "/"))
         ]
         fm_targets = [
-            p for p in existing_paths
-            if p.suffix.lower() == ".md"
-            and p.name != "_index.md"
-            and not is_skipped(p.relative_to(vault))
+            rel for rel in existing_rels
+            if rel.lower().endswith(".md")
+            and Path(rel).name != "_index.md"
+            and not is_skipped(rel)
             and (
-                (p.relative_to(vault).parts[0] == "wiki" and len(p.relative_to(vault).parts) == 2)
-                or p.relative_to(vault).parts[0] == "sources"
+                (Path(rel).parts[0] == "wiki" and len(Path(rel).parts) == 2)
+                or Path(rel).parts[0] == "sources"
             )
         ]
-        wiki_targets = [p for p in fm_targets if p.relative_to(vault).parts[0] == "wiki"]
+        wiki_targets = [rel for rel in fm_targets if Path(rel).parts[0] == "wiki"]
         link_targets = [
-            p for p in existing_paths
-            if p.suffix.lower() == ".md"
+            rel for rel in existing_rels
+            if rel.lower().endswith(".md")
             and (
-                p.relative_to(vault).parts[0] in {"wiki", "rules"}
-                or p.relative_to(vault).as_posix() in {"AGENTS.md", "MEMORY.md", "CLAUDE.md"}
+                Path(rel).parts[0] in {"wiki", "rules"}
+                or rel in {"AGENTS.md", "MEMORY.md", "CLAUDE.md"}
             )
         ]
         wf_targets = [
-            p for p in existing_paths
-            if p.relative_to(vault).as_posix().startswith(".github/workflows/")
-            and p.suffix.lower() in {".yml", ".yaml"}
+            rel for rel in existing_rels
+            if rel.startswith(".github/workflows/")
+            and rel.lower().endswith((".yml", ".yaml"))
         ]
         touched_wiki = any(path.replace("\\", "/").startswith("wiki/") for _, path, _ in changes)
         touched_memory = any(path.replace("\\", "/") == "MEMORY.md" for _, path, _ in changes)
         touched_wq = any(path.replace("\\", "/").startswith("mcp/wiki-query/") for _, path, _ in changes)
 
-        issues.extend(check_frontmatter(vault, fm_targets))
-        issues.extend(check_links(vault, link_targets, by_stem))
-        issues.extend(check_workflow_paths(vault, wf_targets))
+        issues.extend(check_frontmatter(snap, fm_targets))
+        issues.extend(check_links(snap, link_targets))
+        issues.extend(check_workflow_paths(snap, wf_targets))
         if touched_wiki:
-            issues.extend(check_wiki_index(vault))
-        issues.extend(check_footnotes(vault, wiki_targets, by_stem))
-        issues.extend(check_html_tags(vault, fm_targets))
+            issues.extend(check_wiki_index(snap))
+        issues.extend(check_footnotes(snap, wiki_targets))
+        issues.extend(check_html_tags(snap, fm_targets))
         if touched_memory:
-            issues.extend(check_memory_limits(vault))
+            issues.extend(check_memory_limits(snap))
         if touched_wq:
             issues.extend(check_wiki_query_tests(vault))
     else:
+        all_files = snap.list_files()
         wiki_targets = [
-            p for p in sorted((vault / "wiki").glob("*.md"))
-            if p.name != "_index.md"
-        ] if (vault / "wiki").is_dir() else []
+            rel for rel in all_files
+            if len(Path(rel).parts) == 2
+            and Path(rel).parts[0] == "wiki"
+            and rel.lower().endswith(".md")
+            and Path(rel).name != "_index.md"
+        ]
         src_targets = [
-            p for p in sorted((vault / "sources").rglob("*.md"))
-            if p.name != "_index.md" and not is_skipped(p.relative_to(vault))
-        ] if (vault / "sources").is_dir() else []
+            rel for rel in all_files
+            if Path(rel).parts[0] == "sources"
+            and rel.lower().endswith(".md")
+            and Path(rel).name != "_index.md"
+            and not is_skipped(rel)
+        ]
         fm_targets = wiki_targets + src_targets
         link_targets = list(wiki_targets)
-        if (vault / "wiki" / "_index.md").is_file():
-            link_targets.append(vault / "wiki" / "_index.md")
-        if (vault / "rules").is_dir():
-            link_targets.extend(sorted((vault / "rules").glob("*.md")))
-        for name in ("AGENTS.md", "MEMORY.md", "CLAUDE.md"):
-            if (vault / name).is_file():
-                link_targets.append(vault / name)
-        wf_dir = vault / ".github" / "workflows"
-        wf_targets = (
-            [p for p in sorted(wf_dir.glob("*.y*ml")) if p.is_file()]
-            if wf_dir.is_dir()
-            else []
+        if snap.has_file("wiki/_index.md"):
+            link_targets.append("wiki/_index.md")
+        link_targets.extend(
+            rel for rel in all_files
+            if len(Path(rel).parts) == 2
+            and Path(rel).parts[0] == "rules"
+            and rel.lower().endswith(".md")
         )
+        for name in ("AGENTS.md", "MEMORY.md", "CLAUDE.md"):
+            if snap.has_file(name):
+                link_targets.append(name)
+        wf_targets = [
+            rel for rel in all_files
+            if rel.startswith(".github/workflows/")
+            and len(Path(rel).parts) == 3
+            and rel.lower().endswith((".yml", ".yaml"))
+        ]
 
-        issues.extend(check_frontmatter(vault, fm_targets))
-        issues.extend(check_links(vault, link_targets, by_stem))
-        issues.extend(check_workflow_paths(vault, wf_targets))
-        issues.extend(check_wiki_index(vault))
-        issues.extend(check_footnotes(vault, wiki_targets, by_stem))
-        issues.extend(check_html_tags(vault, fm_targets))
+        issues.extend(check_frontmatter(snap, fm_targets))
+        issues.extend(check_links(snap, link_targets))
+        issues.extend(check_workflow_paths(snap, wf_targets))
+        issues.extend(check_wiki_index(snap))
+        issues.extend(check_footnotes(snap, wiki_targets))
+        issues.extend(check_html_tags(snap, fm_targets))
         issues.extend(check_all_tokens(vault))
-        issues.extend(check_memory_limits(vault))
+        issues.extend(check_memory_limits(snap))
 
     return issues
 

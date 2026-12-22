@@ -67,24 +67,54 @@ class VaultHardGatesTest(unittest.TestCase):
         rules = [i.rule for i in cv.collect_issues(self.repo, "all")]
         self.assertEqual(rules.count("sources-layout"), 2)
 
-    def test_protected_paths_blocks_delete_and_template_add_but_allows_move_within_sources(self) -> None:
+    def test_staged_reads_index_not_working_tree(self) -> None:
+        # Stage bad content, then fix only working tree without re-staging -> must STILL fail
+        write(self.repo / "wiki" / "valid.md", '---\nname: Valid\ndescription: d\nsource: "[[sources/dev/ref.md]]"\n---\n\n<div>bad</div>\n')
+        git(self.repo, "add", "wiki/valid.md")
+        write(self.repo / "wiki" / "valid.md", '---\nname: Valid\ndescription: d\nsource: "[[sources/dev/ref.md]]"\n---\n\nclean\n')
+        html_issues = [i for i in cv.collect_issues(self.repo, "staged") if i.rule == "html-tags"]
+        self.assertEqual(len(html_issues), 1)
+
+        # Stage clean content, then leave WIP HTML in working tree -> must PASS
+        git(self.repo, "add", "wiki/valid.md")
+        write(self.repo / "wiki" / "valid.md", '---\nname: Valid\ndescription: d\nsource: "[[sources/dev/ref.md]]"\n---\n\n<div>wip</div>\n')
+        self.assertEqual([i for i in cv.collect_issues(self.repo, "staged") if i.rule == "html-tags"], [])
+
+        # Stage new unlisted wiki page, update _index.md only in working tree -> must FAIL
+        write(self.repo / "wiki" / "newp.md", '---\nname: N\ndescription: d\nsource: self\n---\n\nok\n')
+        git(self.repo, "add", "wiki/newp.md")
+        write(self.repo / "wiki" / "_index.md", "| [[wiki/valid\\|Valid]] | d | a |\n| [[wiki/newp\\|N]] | d | a |\n")
+        idx_issues = [i for i in cv.collect_issues(self.repo, "staged") if i.rule == "wiki-index"]
+        self.assertEqual(len(idx_issues), 1)
+
+    def test_protected_paths_blocks_delete_rename_copy_into_templates(self) -> None:
         (self.repo / "sources" / "tools").mkdir(parents=True, exist_ok=True)
         (self.repo / "sources" / "dev" / "ref.md").rename(self.repo / "sources" / "tools" / "ref.md")
         git(self.repo, "add", "-A")
-        issues = [i for i in cv.collect_issues(self.repo, "staged") if i.rule == "protected-paths"]
-        self.assertEqual(issues, [])
+        self.assertEqual([i for i in cv.collect_issues(self.repo, "staged") if i.rule == "protected-paths"], [])
 
         git(self.repo, "reset", "--hard", "HEAD")
         git(self.repo, "rm", "templates/wiki.md")
         write(self.repo / "templates" / "new.md", "x")
         git(self.repo, "add", "templates/new.md")
-        issues = [i for i in cv.collect_issues(self.repo, "staged") if i.rule == "protected-paths"]
-        self.assertEqual(len(issues), 2)
+        self.assertEqual(len([i for i in cv.collect_issues(self.repo, "staged") if i.rule == "protected-paths"]), 2)
 
-    def test_frontmatter_checks_quotes_and_multiline_yaml(self) -> None:
+        # Direct rename/copy into templates/ must be blocked
+        self.assertEqual(len(cv.check_protected_paths([("R100", "templates/injected.md", "wiki/valid.md")])), 1)
+        self.assertEqual(len(cv.check_protected_paths([("C100", "templates/copied.md", "wiki/valid.md")])), 1)
+
+    def test_frontmatter_checks_quotes_and_yaml_lists(self) -> None:
         write(
             self.repo / "sources" / "agent" / "multi.md",
-            "---\ntype: reference\ntitle: Multi\nupdated: 2026-12-22\ntags:\n  - a\n  - b\nsource: https://code.claude.com/docs/zh-CN/memory\n---\n\nok\n",
+            '---\ntype: reference\ntitle: Multi\nupdated: 2026-12-22\ntags:\n  - a\n  - b\nsource:\n  - "[[sources/dev/ref.md]]"\n  - "https://code.claude.com/docs/zh-CN/memory"\n---\n\nok\n',
+        )
+        write(
+            self.repo / "wiki" / "flow_ok.md",
+            '---\nname: Flow\ndescription: d\nupdated: 2026-12-22\nsource: ["[[sources/dev/ref.md]]"] # note\n---\n\nok\n',
+        )
+        write(
+            self.repo / "wiki" / "block_bad.md",
+            '---\nname: BB\ndescription: d\nsource:\n  - "[[sources/dev/ref.md]]"\n  - [[sources/dev/ref.md]]\n---\n\nok\n',
         )
         write(
             self.repo / "wiki" / "bad.md",
@@ -92,32 +122,44 @@ class VaultHardGatesTest(unittest.TestCase):
         )
         git(self.repo, "add", "-A")
         issues = [i for i in cv.collect_issues(self.repo, "staged") if i.rule == "frontmatter"]
-        self.assertEqual(len(issues), 2)
-        self.assertTrue(all("multi.md" not in i.path for i in issues))
+        self.assertEqual(len(issues), 3)
+        self.assertTrue(all("multi.md" not in i.path and "flow_ok.md" not in i.path for i in issues))
+        bb = [i for i in issues if i.path == "wiki/block_bad.md"]
+        self.assertEqual([i.line for i in bb], [6])
 
-    def test_links_and_workflow_paths(self) -> None:
-        write(self.repo / "rules" / "r.md", "见 [[missing-page]] 和 [x](nope.md) 和 `[[ignored]]`\n")
+    def test_links_dotdirs_parent_resolution_and_workflow_paths(self) -> None:
+        write(self.repo / ".claude" / "settings.md", "ok\n")
+        write(self.repo / "wiki" / "sub" / "nested.md", "见 [[.claude/settings.md]] 和 [bad](../AGENTS.md)\n")
+        write(self.repo / "rules" / "r.md", "见 [[missing-page]] 和 [x](nope.md) 和 ``[[ignored]]`` 和 `[[ign]]`\n")
         write(self.repo / "sources" / "dev" / "ext.md", "---\nupdated: 2026-12-22\nsource: self\n---\n\n[[~/.claude/cache/changelog.md]]\n")
         write(self.repo / ".github" / "workflows" / "w.yml", "steps:\n  - working-directory: db/wiki-query\n")
         git(self.repo, "add", "-A")
         issues = cv.collect_issues(self.repo, "staged")
-        rules = [i.rule for i in issues]
-        self.assertEqual(rules.count("links"), 2)
-        self.assertEqual(rules.count("workflow-path"), 1)
+        link_issues = [i for i in issues if i.rule == "links"]
+        self.assertEqual(len(link_issues), 3)
+        self.assertTrue(all(".claude/settings.md" not in i.reason for i in link_issues))
+        self.assertTrue(any("../AGENTS.md" in i.reason for i in link_issues))
+        self.assertEqual(len([i for i in issues if i.rule == "workflow-path"]), 1)
 
-    def test_wiki_index_detects_missing_entry(self) -> None:
+    def test_wiki_index_uses_boundary_match(self) -> None:
+        write(self.repo / "wiki" / "claude-code-prompt-architecture.md", "---\nname: Long\ndescription: d\nsource: self\n---\n\nok\n")
+        write(self.repo / "wiki" / "claude-code.md", "---\nname: Short\ndescription: d\nsource: self\n---\n\nok\n")
         write(
-            self.repo / "wiki" / "unlisted.md",
-            "---\nname: U\ndescription: d\nsource: self\n---\n\nok\n",
+            self.repo / "wiki" / "_index.md",
+            "| [[wiki/valid\\|Valid]] | d | a |\n| [[wiki/claude-code-prompt-architecture\\|Long]] | d | a |\n",
         )
-        git(self.repo, "add", "wiki/unlisted.md")
-        issues = [i for i in cv.collect_issues(self.repo, "staged") if i.rule == "wiki-index"]
-        self.assertEqual(len(issues), 1)
+        git(self.repo, "add", "-A")
+        idx_issues = [i for i in cv.collect_issues(self.repo, "staged") if i.rule == "wiki-index"]
+        self.assertEqual([i.path for i in idx_issues], ["wiki/claude-code.md"])
 
-    def test_footnotes_pairing_and_sources_line_bounds(self) -> None:
+    def test_footnotes_pairing_and_filename_with_L_digits(self) -> None:
+        write(
+            self.repo / "sources" / "dev" / "L99-guide.md",
+            "---\nupdated: 2026-12-22\nsource: self\n---\n\nline1\n",
+        )
         write(
             self.repo / "wiki" / "fn.md",
-            "---\nname: F\ndescription: d\nsource: self\n---\n\n正文[^1][^2]\n\n[^1]: [[wiki/valid]] — 无行号允许\n[^2]: [[sources/dev/ref.md]] L1-999 — 越界\n[^3]: 未引用\n",
+            "---\nname: F\ndescription: d\nsource: self\n---\n\n正文[^1][^2][^4]\n\n[^1]: [[wiki/valid]] — 无行号允许\n[^2]: [[sources/dev/ref.md]] L1-999 — 越界\n[^4]: [[sources/dev/L99-guide.md]] — 无行号说明\n[^3]: 未引用\n",
         )
         write(self.repo / "wiki" / "_index.md", "| [[wiki/valid\\|Valid]] | d | a |\n| [[wiki/fn\\|F]] | d | a |\n")
         git(self.repo, "add", "-A")
@@ -125,31 +167,44 @@ class VaultHardGatesTest(unittest.TestCase):
         reasons = " | ".join(i.reason for i in issues)
         self.assertIn("未在正文引用", reasons)
         self.assertIn("越界", reasons)
+        self.assertIn("缺少 L起始行-结束行", reasons)
         self.assertNotIn("[^1]", reasons)
+        self.assertNotIn("L99-99", reasons)
 
-    def test_html_tags_skips_code_and_comments(self) -> None:
+    def test_html_tags_skips_double_backticks_nested_fences_and_comments(self) -> None:
         write(
             self.repo / "wiki" / "html.md",
-            "---\nname: H\ndescription: d\nsource: self\n---\n\n<!-- <div>comment</div> -->\n`<span>code</span>`\n```html\n<br>\n```\n<div>bad</div>\n",
+            "---\nname: H\ndescription: d\nsource: self\n---\n\n<!-- <div>comment</div> -->\n``<span>code</span>``\n```md\n```js\n<br>\n```\n<div>bad</div>\n",
         )
         write(self.repo / "wiki" / "_index.md", "| [[wiki/valid\\|Valid]] | d | a |\n| [[wiki/html\\|H]] | d | a |\n")
         git(self.repo, "add", "-A")
         issues = [i for i in cv.collect_issues(self.repo, "staged") if i.rule == "html-tags"]
         self.assertEqual(len(issues), 1)
+        self.assertIn("<div>", issues[0].reason)
 
-    def test_credentials_detects_token_and_masks_output_but_allows_placeholder_url(self) -> None:
+    def test_credentials_plus_plus_line_spaces_multivalue_helper_and_colonless_url(self) -> None:
         fake_token = "ghp_" + ("A" * 36)
-        write(self.repo / "wiki" / "sec.md", f"---\nname: S\ndescription: d\nsource: self\n---\n\nhttps://username:password@github.com\n{fake_token}\n")
-        write(self.repo / "wiki" / "_index.md", "| [[wiki/valid\\|Valid]] | d | a |\n| [[wiki/sec\\|S]] | d | a |\n")
+        write(
+            self.repo / "wiki" / "my doc.md",
+            f"---\nname: S\ndescription: d\nsource: self\n---\n\nhttps://username:password@github.com\n++{fake_token}\n{fake_token}\n",
+        )
+        write(self.repo / "wiki" / "_index.md", "| [[wiki/valid\\|Valid]] | d | a |\n| [[wiki/my doc\\|S]] | d | a |\n")
         git(self.repo, "add", "-A")
         issues = [i for i in cv.collect_issues(self.repo, "staged") if i.rule == "credentials"]
-        self.assertEqual(len(issues), 1)
-        self.assertNotIn(fake_token, issues[0].format())
-        self.assertIn("REDACTED", issues[0].format())
+        self.assertEqual(len(issues), 2)
+        self.assertEqual([i.path for i in issues], ["wiki/my doc.md", "wiki/my doc.md"])
+        self.assertEqual([i.line for i in issues], [8, 9])
+        for it in issues:
+            self.assertNotIn(fake_token, it.format())
+            self.assertIn("REDACTED", it.format())
 
-        git(self.repo, "config", "credential.helper", "store")
-        issues_cfg = [i for i in cv.collect_issues(self.repo, "staged") if i.rule == "credentials"]
-        self.assertEqual(len(issues_cfg), 2)
+        # Multi-value credential.helper (store + manager without reset), URL-scoped helper, colon-less URL token
+        git(self.repo, "config", "--add", "credential.helper", "store")
+        git(self.repo, "config", "credential.https://example.com.helper", "store")
+        git(self.repo, "remote", "add", "origin", "https://tok_secret_value@github.com/org/repo.git")
+        cfg_issues = cv.check_git_config_creds(self.repo)
+        self.assertEqual(len(cfg_issues), 3)
+        self.assertTrue(all("tok_secret_value" not in i.format() for i in cfg_issues))
 
     def test_memory_limits(self) -> None:
         long_entry = "- " + ("字" * 155)
