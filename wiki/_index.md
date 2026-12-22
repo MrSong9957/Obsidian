@@ -35,7 +35,6 @@ updated: 2026-12-21
 | [[wiki/Agent工具调用的API循环\|Agent 工具调用的 API 循环]] | 理解模型如何决定调用工具，以及 Harness 如何执行工具并把结果送回模型。 | ai-agent, tool-calling, react, context-engineering, llm-api |
 | [[wiki/Agent核心循环\|Agent 核心循环：上下文组装与工具执行]] | 理解如何组装请求、提取模型消息、执行工具，并将结果交回模型。 | ai-agent, context-engineering, tool-calling, python |
 | [[wiki/Agent的5个通用设计模式与第一章总框架\|Agent 的 5 个通用设计模式与第一章总框架]] | 用 5 个可复用模式理解 Agent 如何审查、加载信息、保存状态、验证修改和安全演进。 | agent, harness, design-patterns, react, guardrails, context-engineering |
-| [[wiki/Agent驱动Rust学习\|Agent驱动Rust学习：以Codex为地图构建Coding Agent Runtime能力]] | 面向Agent/Coding Agent工程师的Codex源码学习路线，强调“用Codex学架构，让Rust被迫升级” | codex, rust, agent-runtime, coding-agent, just-in-time-learning, mini-codex, openai |
 | [[wiki/C 盘空间治理补充篇：用户目录、根目录与休眠处理\|C 盘空间治理补充篇：用户目录、根目录与休眠处理]] | C 盘治理增量篇——用户目录 AppData 诊断与清理判读、根目录系统文件判读、休眠关闭决策与结算，配合前篇使用 | windows, disk-cleanup, powershell, hibernation |
 | [[wiki/CLI 备用屏架构设计\|CLI 备用屏架构设计]] | DeepSeek Harness CLI 备用屏架构设计——启动即备用屏、职责划分与受限布局、聊天数据与画面分离、... | cli, terminal, alternate-screen, ink, rendering, deepseek-harness, design |
 | [[wiki/Claude-Code-Statusline-部署与故障恢复\|Claude Code Statusline 部署与故障恢复]] | 状态栏运维手册——在新 Claude Code 环境恢复状态栏或排障：canonical 源为准的部署结构、Lin... | claude-code, statusline, ops |
@@ -53,7 +52,7 @@ updated: 2026-12-21
 | [[wiki/ReAct-循环\|ReAct 循环：Agent 如何通过轨迹持续思考和行动]] | 理解 Agent 如何把模型、上下文和工具串成“想→做→看”的执行闭环。 | agent, react, trajectory, harness, tool-calling, context |
 | [[wiki/Rust 程序设计语言/Rust 入门：核心价值、开发工具与学习方法\|Rust 入门：核心价值、开发工具与学习方法]] | 理解 Rust 如何减少底层编程错误，认识常用工具，并掌握本书的学习方法。 | rust, memory-safety, systems-programming, cargo, learning-guide |
 | [[wiki/Rust 环境搭建与工具链\|Rust 环境搭建与工具链]] | Rust 安装四场景（Windows、GNU 免 VS、WSL2 容器、macOS）、rustup 镜像加速、自定义安装目录与容器编译踩坑 — 装环境或排查工具链问题时参考，详文见 sources/dev/rust.md | rust, installation, rustup, toolchain, cargo, docker, mirror, troubleshooting |
-| [[wiki/Rust学习完整路线\|Rust学习完整路线]] | AI 时代 Rust 精简入门——装环境、啃核心概念、重写旧脚本、给真实项目贡献四步，以「能读懂」为验收标准 | rust, learning-roadmap, ai-era, ai-workflow |
+| [[wiki/Rust四阶段学习路线\|Rust四阶段学习路线]] | 传统动手派 Rust 四阶段路线——核心规则、兴趣项目、底层原理、重构工程化，以亲手写代码为主线 | rust, learning-roadmap, hands-on |
 | [[wiki/Skill 编写方法、上下文位置与缓存成本\|Skill 编写方法、上下文位置与缓存成本]] | 把经验写成可执行、可检验的 Skill，并理解加载位置、上下文占用和缓存费用。 | agent-skills, prompt-engineering, context-engineering, prompt-caching |
 | [[wiki/Skills 与工具的协作方式及实验设计\|Skills 与工具的协作方式及实验设计]] | 分清 Skill、工具和脚本的职责，并通过论文转 PPT、个人写作两个实验检查效果。 | agent-skills, tool-use, progressive-disclosure, skill-evaluation |
 | [[wiki/Windows C 盘空间治理：手动操作与验证指导\|Windows C 盘空间治理：手动操作与验证指导]] | C 盘治理手动操作手册——基线诊断、传递优化与更新缓存清理、WinSxS 维护与验证结算 | windows, disk-cleanup, powershell, wiztree |

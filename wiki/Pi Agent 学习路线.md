@@ -125,7 +125,6 @@ Pi 的目录看似很多，但核心包的依赖方向绝对单向，**下层不
 ## 相关概念
 
 - [[wiki/Agent核心循环|Agent 核心循环：上下文组装与工具执行]] — 理解通用 Agent 主循环与工具执行流程
-- [[wiki/Agent驱动Rust学习|Agent驱动Rust学习：以Codex为地图构建Coding Agent Runtime能力]] — 同类以开源 Coding Agent 仓库为地图的学习路线
 - [[wiki/Agent Skills|Agent Skills：按任务加载操作说明]] — 对应 Pi `coding-agent` 的按需加载 Skills 机制
 
 ## 引用索引
