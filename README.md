@@ -21,7 +21,8 @@ obsidian/
 ├── docs/                            # 修复日志与验收材料（docs/logs/）
 ├── mcp/                             # wiki-query MCP server（Rust）
 ├── rules/                           # 项目规则复制源（初始化时复制到目标项目）
-├── scripts/                         # 运维脚本（git-token-check.sh）
+├── scripts/                         # 运维脚本（check_vault.py、regenerate_index.py、git-token-check.sh）
+├── .githooks/                       # Git 钩子（pre-commit）
 ├── .agents/                         # 技能定义（.agents/skills/，18 个）
 └── templates/                       # 页面模板（4 个）
 ```
@@ -128,5 +129,17 @@ obsidian/
 3. **文件搜索** — 必要时 rg / glob 兜底
 
 根目录 [MEMORY.md](MEMORY.md) 是**文件记忆入口**：仅服务通过 Junction/链接把本 vault 用作项目记忆的场景，维护少量长期有效的偏好与知识指针，不承担全库检索。
+
+### 提交前校验（pre-commit）
+
+新克隆本仓库后，执行一次以下命令启用 `.githooks/pre-commit`：
+
+```bash
+git config --local core.hooksPath .githooks
+```
+
+- 自动校验：`git commit` 时运行 `python scripts/check_vault.py --staged`（检查暂存区）。
+- 全库巡检：`python scripts/check_vault.py --all`。
+- 回归测试：`python -m unittest scripts/test_check_vault.py -v`。
 
 详见 [[sources/projects/LLM-WIKI-ARCHITECTURE.md|架构决策记录]]

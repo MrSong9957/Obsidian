@@ -220,6 +220,10 @@ Sources 脚注：
 运维：
 - 构建、启动和 CLI 运维按需查阅 [wiki-query README](mcp/wiki-query/README.md)。
 
+校验：
+- 提交前钩子：`.githooks/pre-commit`（新克隆执行 `git config --local core.hooksPath .githooks` 启用）。
+- 手动巡检：`python scripts/check_vault.py --all`（暂存区用 `--staged`）；实现见 [scripts/check_vault.py](scripts/check_vault.py)。
+
 MEMORY.md：
 - 根目录 [MEMORY.md](MEMORY.md) 是文件记忆入口。
 - 服务通过 Junction/链接把本 vault 用作项目记忆时，遵守以下规则：
