@@ -19,3 +19,5 @@ description: 视频制作技能总入口，只路由不产出。要写视频提�
 | 写或优化 Seedance 视频提示词 | byted-sol-seedance-prompt |
 | 提示词提交被拒、改词仍不通过 | byted-ark-seedance-pe |
 | 安全、版权或相似度审核拦截 | safety-copyright-check |
+
+生图提示词组装（对标《凡人百世书》的国风3D漫剧角色、场景图，含垫图图生图）：[AI国风3D漫剧提示词组装技能参考文档](references/AI国风3D漫剧提示词组装技能参考文档.md)
