@@ -2,7 +2,7 @@
 name: AGENTS-md
 description: 全局行为准则与项目开发规范的双层 AGENTS.md 模板；默认使用 Codex 目录，兼容 Claude Code、ZCode、MiMo Code 等 Agent 的规则入口
 type: concept
-updated: 2026-12-23
+updated: 2026-12-25
 tags: [agent, agents-md, claude-md, template, karpathy, setup]
 source: https://learn.chatgpt.com/docs/agent-configuration/agents-md
 ---
@@ -140,8 +140,6 @@ MiMo Code 的 Windows / XDG 路径应以当前版本实际解析的配置目录�
 | 场景验证矩阵 | 执行非简单脚本的测试与视觉验收时 | `rules/验证矩阵.md` |
 | 代码审查细则 | 做独立代码审查前 | `rules/REVIEW.md` |
 | 经验沉淀 | 用户主动触发经验沉淀（或 `/learn`）时 | `rules/经验沉淀.md` |
-| 视频制作规范 | 制作 AI 漫剧、写分镜提示词、调用生图或视频插件、出对话镜、统一角色声音、去水印、交片时 | `rules/视频制作.md` |
-| 网文写作规范 | 写或改小说正文时 | `rules/网文写作规范.md` |
 | 纠正驱动学习 | 用户要求教他、带他练习一项技能时 | `rules/纠正驱动学习.md` |
 | 快变工具与 API | 使用变化快的 CLI、SDK 或内部 API 时，先查最新技能或文档，不猜参数 | `.agents/skills/` 或全局技能目录 |
 | 外部知识库 | 存取个人长期知识或查看技能源码时（写入前必须由用户确认） | 宿主机 `D:\Files\Obsidian\` 与 `MrSong9957/Obsidian` |
@@ -154,12 +152,10 @@ MiMo Code 的 Windows / XDG 路径应以当前版本实际解析的配置目录�
 ### 硬规则
 
 - 警告置顶：有风险时，提示放最前，固定 2 句（先命令，再后果）。
-- 禁空词与模糊指代：不用“进行 / 相关 / 其中 / 其”，直呼对象或文件名。
+- 硬规则（禁空词、句长 ≤50 字、≤2 分句、条目上限）由 `rules/scripts/check_docs.py` 强制，写完文档运行它。
 - 单步单动作：操作按警告、编号步骤、异常排查拆开，每步 1 件事。
 - 守情态：保留原文“可能 / 通常”，不编造前提或文件名。
 - 锁边界：写死否定范围和数值边界（写“最多 3 次”，不写“3 次以内”）。
-- 句长上限：单句 ≤50 字，最多 2 个分句（英文单词、路径各算 1 字，标点不计）。
-- 条目上限：步骤和速查表每项 1 句；复杂说明每项最多 2 句。
 
 ### 解释代码或概念
 

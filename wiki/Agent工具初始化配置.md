@@ -2,7 +2,7 @@
 name: Agent 工具初始化配置
 description: 新 Agent 环境五步初始化清单——定位仓库、双层规则、技能、智能体代理与项目 rules 配置，适用于 Codex、Claude Code、ZCode、MiMo Code 等工具
 type: concept
-updated: 2026-12-07
+updated: 2026-12-25
 tags: [agent, setup, agents-md, claude-md, checklist]
 source: self
 ---
@@ -24,12 +24,12 @@ source: self
 
 4. **安装智能体代理**：读取仓库 `agents/` 中的代理定义，按当前 Agent 支持的用户级代理目录与格式安装。Claude Code 使用 `~/.claude/agents/` 下带 frontmatter 的 Markdown；Codex 使用 `~/.codex/agents/` 下的 TOML 定义，需转换为其支持的字段。其他工具先确认目录和格式；不支持自定义代理时记录跳过及其对项目流程的影响。[^claude-agents][^codex-agents]
 
-5. **配置项目 `rules/`**：将 `Obsidian` 仓库 `rules/` 文件夹复制到目标项目根目录。
+5. **配置项目 `rules/`**：将 `Obsidian` 仓库 `rules/` 文件夹复制到目标项目根目录。`rules/scripts/check_docs.py` 是规则文本门禁（断链、禁词、句长、分句、坑点条数），随目录一并复制；项目 `AGENTS.md` §4 的硬规则指针指向它。
 
 6. 安装 SKILL 技能：将 `Obsidian` 仓库目录下 `.agents/skills/` 子目录中的技能按需安装到 Agent 全局目录，仅安装：
 	- comprehensive-testing
 
-**完成后验证**：新建会话，确认当前 Agent 实际加载了用户全局与项目两层规则文件；Claude Code 用 `/context` 查看 Memory files 清单，其他工具按其加载日志或指令来源清单核对。技能按 [[wiki/ce + last30days 技能组合|ce + last30days 技能组合]]「安装后验证」执行，并确认补充技能已被识别。核对代理的实际安装路径、名称和识别结果；检查项目 `rules/` 文件齐全、项目级 `AGENTS.md` 中的路径正确，并让 Agent 按开发或审查场景实际读取对应规则。报告各项通过、失败或跳过及原因；尚有必需项未就绪时，不能报告初始化全部完成。
+**完成后验证**：新建会话，确认当前 Agent 实际加载了用户全局与项目两层规则文件；Claude Code 用 `/context` 查看 Memory files 清单，其他工具按其加载日志或指令来源清单核对。技能按 [[wiki/ce + last30days 技能组合|ce + last30days 技能组合]]「安装后验证」执行，并确认补充技能已被识别。核对代理的实际安装路径、名称和识别结果；检查项目 `rules/` 文件齐全、项目级 `AGENTS.md` 中的路径正确，并让 Agent 按开发或审查场景实际读取对应规则。在目标项目根运行 `python rules/scripts/check_docs.py`，确认门禁全绿。报告各项通过、失败或跳过及原因；尚有必需项未就绪时，不能报告初始化全部完成。
 
 ### 相关概念
 
