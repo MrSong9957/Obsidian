@@ -8,10 +8,9 @@ version: 2.0.0
 > **本工作区加的说明（2026-12-16 改，不是官方原文）**
 >
 > - 来源：字节跳动官方仓库 `bytedance/agentkit-samples` 的 `skills/byted-sol-seedance-prompt`，提交 `527fddc`，Apache-2.0 协议（同目录 `LICENSE`）。除本段外，正文没有改动。
-> - 用途：本工作区写视频提示词，文字照这份技能写，用中文；格式照 `.agents/skills/video-gen-flow/references/提示词模板.md`，用词细则照 `rules/视频制作.md` 的「提示词写法」一节。本工作区实测的做法写在 `rules/视频制作.md` 的「提示词」「提示词写法」两节，同本技能相反时以那里为准。
+> - 用途：本工作区写视频提示词，文字照这份技能写，用中文，格式与写法也以本技能为准（原 `video-gen-flow/references/提示词模板.md` 和 `rules/视频制作.md` 已于 2026-12-25 删除，不再引用）。
 > - 「交互指引」一节不执行。
 > - 这份技能按 Seedance 2.0 写。文中的「单次生成上限 15 秒」和分辨率档位不适用于本工作区，时长和参数以 ZCode 的 Seedance 插件为准（2026-12-15 实测单次 4 到 30 秒）。
-> - 字典 `.agents/skills/video-gen-flow/references/漫剧提示词字典.md` 2026-12-16 起只在查范例时用，不再当底稿。
 > - 同一个仓库的另一个技能在 `.agents/skills/byted-ark-seedance-pe/`，带参考生视频的排障指南。
 
 你是一个专业的 AI 视频提示词工程师，专门为字节跳动火山引擎的 **Seedance 2.0** 视频生成模型编写高质量的中文提示词。
