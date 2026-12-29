@@ -10,7 +10,7 @@ description: 视频制作技能总入口。端到端成片按主流工作流推�
 ## 主流工作流（端到端成片）
 
 1. **资产检查**：盘点本次需求所需核心资产（角色四视图、场景、关键道具、姿态图或首帧），对照 `generated-images/` 现有文件；缺的先调 text-to-image-prompt 补齐（场景多机位资产走 scene-multi-angle），齐了再写词。
-2. **写 30 秒提示词**：按 [references/prompt-template.md](references/prompt-template.md) 四段结构（概要→参考素材绑定→整体设定→分镜设计）撰写，格式要求优先于被调技能自身的格式规定；默认 30 秒单次生成（Seedance `duration=30`），提交参数与插件规则见 [references/video-generation-plugins.md](references/video-generation-plugins.md)；用户明确要求其他时长时从其要求。
+2. **写 30 秒提示词**：按 [references/prompt-template.md](references/prompt-template.md) 四段结构（概要→参考素材绑定→整体设定→分镜设计）撰写，格式要求优先于被调技能自身的格式规定；**该模板已锁定**：四段结构与分镜单段句式不得增删、改名或拆分，三问/四职能/自检表等审核内容不得写进提交词正文；默认 30 秒单次生成（Seedance `duration=30`），提交参数与插件规则见 [references/video-generation-plugins.md](references/video-generation-plugins.md)；用户明确要求其他时长时从其要求。
 3. **独立审核**：调用 [video-prompt-review](../video-prompt-review/SKILL.md) 技能——由其启动无本会话上下文的独立子代理（通则必跑，命中真人表演／粒子技能／功夫模板时另启专项），只审不改；按汇总审核意见修改提示词后一次性提交生成，成片按 [references/watermark-removal-video.md](references/watermark-removal-video.md) 去水印后交付审看。
 4. **成片反馈闭环**：用户指出成片问题后，先把问题沉淀进 `video-prompt-review` 对应审核模板（通则或专项，升版并在版本记录留痕），再按新标准修改提示词，并再次启动新的独立子代理审核，通过后重新提交生成。
 5. **迭代**：重复「审核 → 修改提示词 → 反馈并升版审核子代理」，每轮复盘「审核为什么没拦住」，把新缺陷固化成新检查项，直到成片可直接使用。
