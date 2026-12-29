@@ -2,7 +2,7 @@
 
 本文件只解决一件事：**一段戏要从哪部片借画面，借到的图怎么进模型。**
 
-它不管镜头怎么排（见 [shot-sequencing.md](shot-sequencing.md)），不管取景怎么叫（见 [camera-library.md](camera-library.md)）。
+它不管镜头怎么设计、怎么排（见 [shot-design.md](shot-design.md)），不管取景怎么叫（见 [camera-library.md](camera-library.md)）。
 
 **读取条件**：要给一段戏挑参考片、搜名场面截图，或把截图当垫图交给生成模型时读。
 

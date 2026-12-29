@@ -19,7 +19,7 @@ description: 文生图提示词组装与生成。先用提问工具确认需求�
 | 风格包 | 入口文件 | 包含模块 |
 |---|---|---|
 | 国风3D漫剧 | [references/guofeng-3d-manju/overview.md](references/guofeng-3d-manju/overview.md) | 镜头与构图、风格色彩预设、角色模板、场景预设、负面词库、风格基准图与垫图规则 |
-| 玄幻特效画面 | [references/xuanhuan-vfx/overview.md](references/xuanhuan-vfx/overview.md) | 特效写法、形态词库与撞色体系、取景约定、特效负面词库 |
+| 玄幻特效画面 | [references/xuanhuan-vfx/overview.md](references/xuanhuan-vfx/overview.md) | 特效写法、形态词库与撞色体系、取景约定、转场首尾帧对、特效负面词库 |
 
 通用补充模块不分风格，按条件读取：
 

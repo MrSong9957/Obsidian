@@ -9,10 +9,10 @@ description: 视频制作技能总入口。端到端成片按主流工作流推�
 
 ## 主流工作流（端到端成片）
 
-1. **资产检查**：盘点本次需求所需核心资产（角色、场景、关键道具、姿态图或首帧），对照 `generated-images/` 现有文件；缺的先调 text-to-image-prompt 补齐（场景多机位资产走 scene-multi-angle），齐了再写词。
+1. **资产检查**：盘点本次需求所需核心资产（角色四视图、场景、关键道具、姿态图或首帧），对照 `generated-images/` 现有文件；缺的先调 text-to-image-prompt 补齐（场景多机位资产走 scene-multi-angle），齐了再写词。
 2. **写 30 秒提示词**：按 [references/prompt-template.md](references/prompt-template.md) 四段结构（概要→参考素材绑定→整体设定→分镜设计）撰写，格式要求优先于被调技能自身的格式规定；默认 30 秒单次生成（Seedance `duration=30`），提交参数与插件规则见 [references/video-generation-plugins.md](references/video-generation-plugins.md)；用户明确要求其他时长时从其要求。
-3. **独立审核**：按 [references/prompt-review-agent.md](references/prompt-review-agent.md) 模板启动无本会话上下文的独立子代理（general-purpose），只审不改；按审核意见修改提示词后一次性提交生成，成片按 [references/watermark-removal-video.md](references/watermark-removal-video.md) 去水印后交付审看。
-4. **成片反馈闭环**：用户指出成片问题后，先把问题沉淀进 prompt-review-agent.md 的审核维度（升版并在版本记录留痕），再按新维度修改提示词，并再次启动新的独立子代理审核，通过后重新提交生成。
+3. **独立审核**：调用 [video-prompt-review](../video-prompt-review/SKILL.md) 技能——由其启动无本会话上下文的独立子代理（通则必跑，命中真人表演／粒子技能／功夫模板时另启专项），只审不改；按汇总审核意见修改提示词后一次性提交生成，成片按 [references/watermark-removal-video.md](references/watermark-removal-video.md) 去水印后交付审看。
+4. **成片反馈闭环**：用户指出成片问题后，先把问题沉淀进 `video-prompt-review` 对应审核模板（通则或专项，升版并在版本记录留痕），再按新标准修改提示词，并再次启动新的独立子代理审核，通过后重新提交生成。
 5. **迭代**：重复「审核 → 修改提示词 → 反馈并升版审核子代理」，每轮复盘「审核为什么没拦住」，把新缺陷固化成新检查项，直到成片可直接使用。
 
 ## 路由表
@@ -27,6 +27,7 @@ description: 视频制作技能总入口。端到端成片按主流工作流推�
 | 粒子、技能、法术等特效设计 | particle-effects |
 | 已有场景基准图，要补充拍摄机位 | scene-multi-angle |
 | 写或优化 Seedance 视频提示词 | byted-sol-seedance-prompt |
+| 提交生成前审核视频提示词、复审，或回填审核标准与版本记录 | video-prompt-review |
 | 提示词提交被拒、改词仍不通过 | byted-ark-seedance-pe |
 | 安全、版权或相似度审核拦截 | safety-copyright-check |
 | 文生图提示词组装与生成（默认16:9；先问需求，审核确认后再生成） | text-to-image-prompt |
@@ -38,8 +39,7 @@ description: 视频制作技能总入口。端到端成片按主流工作流推�
 | 情况 | 读取 |
 |---|---|
 | 要写视频提示词（无论路由到哪个技能，格式一律以这份统一模板为准） | [references/prompt-template.md](references/prompt-template.md) |
-| 要启动独立子代理审核提示词（只审不改），或回填、升级审核维度与版本记录 | [references/prompt-review-agent.md](references/prompt-review-agent.md) |
-| 要排镜头顺序、判断何时切镜、分配景别与轴线 | [references/shot-sequencing.md](references/shot-sequencing.md) |
+| 要决定一镜用哪个手法（景别／机位／运镜／光）、查观众位置或某类戏的镜头气质，或排镜头顺序、判断何时切镜、分配景别与轴线 | [references/shot-design.md](references/shot-design.md) |
 | 要查景别与视角的标准叫法 | [references/camera-library.md](references/camera-library.md) |
 | 要查视频术语大白话解释、12 字段写法、AI 漫剧画风/特效/题材黑话、翻车补丁或一页速记卡 | [references/video-terms-and-prompt-handbook.md](references/video-terms-and-prompt-handbook.md) |
 | 要找 AI 漫剧画风参考图或特效示意参考图（配手册第 4 节） | `references/参考图/`（9 张画风参考）、`references/特效表图/`（15 张特效示意） |

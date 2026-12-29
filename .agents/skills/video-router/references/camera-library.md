@@ -1,4 +1,10 @@
 # 镜头与构图库
+
+> **来源锚（v4.5）**：本文件是「景别／视角／构图」措辞表的**通用权威本**，服务视频分镜与审核必读（见 [general-reviewer.md](../../video-prompt-review/references/general-reviewer.md) 必读清单第 4 项）。
+> 同源副本：`.agents/skills/text-to-image-prompt/references/guofeng-3d-manju/camera-library.md`（服务单张文生图资产，该处 `overview.md` 是它的模块说明）。
+> 两处不一致，以本文件为准。改措辞在此处改，改完同步过去。
+> 正文「1.1 定位」段保留原始风格包描述（服务文生图资产）；本文件在 video-router 下的通用适用范围，以本锚为准。
+
 ## 1. 文档说明
 ### 1.1 定位
 本文件是国风3D漫剧风格包的镜头与构图模块，配合 [overview.md](overview.md) 使用。本库提供标准化的**景别、视角、构图**提示词片段，用于填充 [SKILL.md](../../SKILL.md) 六层框架中的「构图景别层」，服务单张文生图的角色立绘、场景原画、特效画面三类核心资产生成。

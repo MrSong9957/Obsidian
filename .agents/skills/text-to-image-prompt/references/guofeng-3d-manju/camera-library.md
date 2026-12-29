@@ -1,4 +1,9 @@
 # 镜头与构图库
+
+> **来源锚（v4.5）**：本文件与 `.agents/skills/video-router/references/camera-library.md` 同源，**以 video-router 那份为通用权威本**。
+> 本处服务单张文生图资产，配合本目录 [overview.md](overview.md) 使用。要改措辞回 video-router 改，改完同步到本文件；未同步前不一致，以 video-router 为准。
+> 本目录之外引用本文件时，路径按本目录解析（`overview.md`、`../../SKILL.md` 均指 text-to-image-prompt 下的文件）。
+
 ## 1. 文档说明
 ### 1.1 定位
 本文件是国风3D漫剧风格包的镜头与构图模块，配合 [overview.md](overview.md) 使用。本库提供标准化的**景别、视角、构图**提示词片段，用于填充 [SKILL.md](../../SKILL.md) 六层框架中的「构图景别层」，服务单张文生图的角色立绘、场景原画、特效画面三类核心资产生成。

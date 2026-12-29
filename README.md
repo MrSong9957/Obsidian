@@ -23,7 +23,7 @@ obsidian/
 ├── rules/                           # 项目规则复制源（初始化时复制到目标项目）
 ├── scripts/                         # 运维脚本（check_vault.py、regenerate_index.py、git-token-check.sh）
 ├── .githooks/                       # Git 钩子（pre-commit）
-├── .agents/                         # 技能定义（.agents/skills/，19 个）
+├── .agents/                         # 技能定义（.agents/skills/，20 个）
 └── templates/                       # 页面模板（4 个）
 ```
 
@@ -111,6 +111,7 @@ obsidian/
 | scene-multi-angle | 场景的补充机位 |
 | text-to-image-prompt | 文生图提示词组装与生成（默认 16:9，先问需求并审核确认后再生成） |
 | video-router | 视频制作技能总入口：端到端成片工作流与单项任务路由 |
+| video-prompt-review | 独立审核视频生成提示词（只审不改），含通则与专项审核、汇总仲裁 |
 | xuanhuan-fight-scene | 玄幻漫剧武打片段 |
 
 ---
