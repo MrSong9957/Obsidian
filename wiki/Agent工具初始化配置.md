@@ -1,43 +1,39 @@
 ---
 name: Agent 工具初始化配置
-description: 新 Agent 环境五步初始化清单——定位仓库、双层规则、技能、智能体代理与项目 rules 配置，适用于 Codex、Claude Code、ZCode、MiMo Code 等工具
+description: 新项目初始化入口——按场景克隆样板仓库（编码 coding-template、视频 video-template），再验证双层规则与项目技能加载
 type: concept
-updated: 2026-12-25
+updated: 2026-12-30
 tags: [agent, setup, agents-md, claude-md, checklist]
 source: self
 ---
 
 # Agent 工具初始化配置
 
-新 Agent 工具环境的初始化清单，共六步：定位仓库、配置双层规则、安装技能、安装智能体代理、配置项目 `rules/`、安装仓库 SKILL 技能。
+新项目初始化已样板化：按场景克隆对应样板仓库，不再从 Obsidian 仓库复制文件。
+
+### 场景与样板仓库
+
+| 场景 | 样板仓库 | 仓库内容 |
+|---|---|---|
+| 编码 | [coding-template](https://github.com/MrSong9957/coding-template) | `AGENTS.md`、`rules/` 六件套、`check_docs.py` 门禁、4 个技能、安全测试 Agent 定义 |
+| AIGC 视频 | [video-template](https://github.com/MrSong9957/video-template) | `AGENTS.md`、13 个视频与提示词技能 |
 
 ### 初始化步骤
 
-1. **定位配置来源**：优先找到本地 Obsidian 仓库，没有则从远程 GitHub 仓库获取。
-   - 本地默认路径（仅参考，以实际路径为准）：宿主机 `E:\Files\Obsidian` / Docker 容器 `/vault`。
-   - GitHub 仓库：[MrSong9957/Obsidian](https://github.com/MrSong9957/Obsidian)。
-   - 后续“项目根目录”指待初始化的目标项目；已有规则、技能或同名文件时先比较再合并，保留项目已有配置。
+1. `git clone https://github.com/MrSong9957/<样板仓库名> <项目目录>`。
+2. 按需把项目目录改名为正式项目名。
+3. 新开会话，确认加载了项目 `AGENTS.md` 与 `.agents/skills/` 技能清单。
+4. 编码场景在项目根运行 `python rules/scripts/check_docs.py`，确认门禁全绿。
+5. 视频场景确认 13 个技能全部被识别。
 
-2. **配置规则文件**：按 [[wiki/AGENTS-md-base|AGENTS.md 双层架构模板]] 的目录对照表，配置用户全局规则与项目根目录的 `AGENTS.md`。默认全局示例为 Codex 的 `~/.codex/AGENTS.md`；Claude Code、ZCode、MiMo Code 等工具使用各自实际的规则目录，不能把程序安装目录当成规则目录。Claude Code 的 `CLAUDE.md` 用一行 `@AGENTS.md` 导入同目录正文；ZCode、MiMo Code 使用原生规则正文或各自支持的显式加载配置。Claude Code 的导入条件见 [[wiki/agents-md-claude-md|AGENTS.md 与 CLAUDE.md 配置关系]]。
+异常：克隆或推送失败时，先确认代理 `127.0.0.1:7890` 可用，再重试一次。
 
-3. **安装技能**：按 [[wiki/ce + last30days 技能组合|ce + last30days 技能组合]] 安装 Compound Engineering 与 last30days；再补齐项目规则明确要求的本仓库技能，例如 `.agents/skills/comprehensive-testing/`。安装前确认当前 Agent 支持的安装方式与实际用户级全局技能目录。
+### 全局环境前提
 
-4. **安装智能体代理**：读取仓库 `agents/` 中的代理定义，按当前 Agent 支持的用户级代理目录与格式安装。Claude Code 使用 `~/.claude/agents/` 下带 frontmatter 的 Markdown；Codex 使用 `~/.codex/agents/` 下的 TOML 定义，需转换为其支持的字段。其他工具先确认目录和格式；不支持自定义代理时记录跳过及其对项目流程的影响。[^claude-agents][^codex-agents]
-
-5. **配置项目 `rules/`**：将 `Obsidian` 仓库 `rules/` 文件夹复制到目标项目根目录。`rules/scripts/check_docs.py` 是规则文本门禁（断链、禁词、句长、分句、坑点条数），随目录一并复制；项目 `AGENTS.md` §4 的硬规则指针指向它。
-
-6. 安装 SKILL 技能：将 `Obsidian` 仓库目录下 `.agents/skills/` 子目录中的技能按需安装到 Agent 全局目录，仅安装：
-	- comprehensive-testing
-
-**完成后验证**：新建会话，确认当前 Agent 实际加载了用户全局与项目两层规则文件；Claude Code 用 `/context` 查看 Memory files 清单，其他工具按其加载日志或指令来源清单核对。技能按 [[wiki/ce + last30days 技能组合|ce + last30days 技能组合]]「安装后验证」执行，并确认补充技能已被识别。核对代理的实际安装路径、名称和识别结果；检查项目 `rules/` 文件齐全、项目级 `AGENTS.md` 中的路径正确，并让 Agent 按开发或审查场景实际读取对应规则。在目标项目根运行 `python rules/scripts/check_docs.py`，确认门禁全绿。报告各项通过、失败或跳过及原因；尚有必需项未就绪时，不能报告初始化全部完成。
+- 全局只有规则文件（如 `~/.zcode/AGENTS.md`），没有全局技能。
+- Obsidian 仓库只作知识库，不提供部署文件。
 
 ### 相关概念
 
-- [[wiki/AGENTS-md-base|AGENTS.md 双层架构模板]] — 第 2 步使用的双层规则模板
-- [[wiki/ce + last30days 技能组合|ce + last30days 技能组合]] — 第 3 步执行的技能安装指令
+- [[wiki/AGENTS-md-base|AGENTS.md 双层架构模板]] — 双层规则的内容依据
 - [[wiki/agents-md-claude-md|AGENTS.md 与 CLAUDE.md 配置关系]] — `@AGENTS.md` 导入方案的层级规则与四档配置
-
-### 引用索引
-
-[^claude-agents]: https://code.claude.com/docs/en/sub-agents — Claude Code 用户级代理目录与 Markdown frontmatter 格式。
-[^codex-agents]: https://learn.chatgpt.com/docs/agent-configuration/subagents — Codex 用户级自定义代理目录与 TOML 格式。

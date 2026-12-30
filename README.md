@@ -1,13 +1,12 @@
 # Obsidian 知识库
 
-> 本文档是知识库的**导航索引**。检索优先使用 wiki MCP（`wiki_search`）；无 MCP 时在此按领域浏览查找。根目录 [MEMORY.md](MEMORY.md) 是文件记忆入口，仅服务 Junction/链接方式使用本 vault 的外部项目会话。
+> 本文档是知识库的**导航索引**。检索优先使用 wiki MCP（`wiki_search`）；无 MCP 时在此按领域浏览查找。
 
 ## 仓库概览
 
 ```
 obsidian/
 ├── CLAUDE.md / AGENTS.md            # Schema 层（LLM 行为规则 + 分类规则）
-├── MEMORY.md                        # 文件记忆入口（少量偏好与知识指针）
 ├── README.md                        # 知识库导航索引
 ├── wiki/                            # Wiki 层（按领域组织）
 ├── sources/                         # 原始资料层（按子目录分类）
@@ -20,10 +19,9 @@ obsidian/
 │   └── tools/                       # CLI 工具、编辑器配置
 ├── docs/                            # 修复日志与验收材料（docs/logs/）
 ├── mcp/                             # wiki-query MCP server（Rust）
-├── rules/                           # 项目规则复制源（初始化时复制到目标项目）
 ├── scripts/                         # 运维脚本（check_vault.py、regenerate_index.py、git-token-check.sh）
 ├── .githooks/                       # Git 钩子（pre-commit）
-├── .agents/                         # 技能定义（.agents/skills/，20 个）
+├── .agents/                         # 技能定义（.agents/skills/，2 个）
 └── templates/                       # 页面模板（4 个）
 ```
 
@@ -94,25 +92,14 @@ obsidian/
 | 技能 | 用途 |
 |------|------|
 | agent-builder | 构建 AI Agent |
-| auto-optimize | 自动优化技能 |
-| comprehensive-testing | 系统性回归强化测试 |
-| playwright-cli | 浏览器自动化测试 |
 | skill-creator | 创建与优化技能 |
-| ste-zh | 按 ASD-STE100 原则用中文汇报，只在明确激活时用 |
-| ub-mode | 写和改代码时遵循精简原则，用 `/ub-mode` 调用 |
-| byted-ark-seedance-pe | 分析和优化 Seedance 原始提示词 |
-| byted-sol-seedance-prompt | 写 Seedance 2.0 视频提示词 |
-| character-acting | 写实人物表演的逐镜指导和提示词 |
-| kungfu-fight-prompt | 一对二功夫打斗提示词 |
-| novel-to-script | 小说改编成剧本 |
-| opening-retention | 短剧和漫剧的开场、冲突和集尾钩子 |
-| particle-effects | 粒子特效的设计和描写 |
-| safety-copyright-check | 媒体生成的安全和版权被拦时的诊断 |
-| scene-multi-angle | 场景的补充机位 |
-| text-to-image-prompt | 文生图提示词组装与生成（默认 16:9，先问需求并审核确认后再生成） |
-| video-router | 视频制作技能总入口：端到端成片工作流与单项任务路由 |
-| video-prompt-review | 独立审核视频生成提示词（只审不改），含通则与专项审核、汇总仲裁 |
-| xuanhuan-fight-scene | 玄幻漫剧武打片段 |
+
+场景技能已迁入独立样板仓库：
+
+| 样板仓库 | 场景与内容 |
+|------|------|
+| [coding-template](https://github.com/MrSong9957/coding-template) | 编码：`rules/` 六件套、`check_docs.py` 门禁、comprehensive-testing 等 4 个技能、安全测试 Agent |
+| [video-template](https://github.com/MrSong9957/video-template) | AIGC 视频：13 个视频与提示词技能 |
 
 ---
 
@@ -129,8 +116,6 @@ obsidian/
 1. **wiki MCP**（可用时）— `wiki_search` 全文检索 wiki/ 与 sources/
 2. **README.md** — 无 MCP 时按领域导航定位 wiki/ 文件
 3. **文件搜索** — 必要时 rg / glob 兜底
-
-根目录 [MEMORY.md](MEMORY.md) 是**文件记忆入口**：仅服务通过 Junction/链接把本 vault 用作项目记忆的场景，维护少量长期有效的偏好与知识指针，不承担全库检索。
 
 ### 提交前校验（pre-commit）
 

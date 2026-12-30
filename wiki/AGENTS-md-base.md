@@ -113,6 +113,8 @@ MiMo Code 的 Windows / XDG 路径应以当前版本实际解析的配置目录�
 
 项目层放**开发规范 + 项目配置**。每个项目独立定制。
 
+> 注：下方模板中的 `rules/` 与技能路径，对应 [coding-template](https://github.com/MrSong9957/coding-template) 样板仓库的结构。
+
 ```markdown
 # AGENTS.md — 项目规则
 

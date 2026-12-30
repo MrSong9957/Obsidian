@@ -224,7 +224,7 @@ Sources 脚注：
 
 检索：
 - 知识检索用 `wiki_search`。
-- `wiki-query` 仅索引 `wiki/` 与 `sources/`（跳过 `claude-code-system-prompts`）；查 `rules/`、`docs/`、`templates/`、`claude-code-system-prompts` 时，用 `rg` / glob。
+- `wiki-query` 仅索引 `wiki/` 与 `sources/`（跳过 `claude-code-system-prompts`）；查 `docs/`、`templates/`、`claude-code-system-prompts` 时，用 `rg` / glob。
 - 查代码片段、具体文本、文件名模式时，用 `rg` / glob。
 - 查非 Markdown 文件时，用 `rg` / glob。
 
@@ -234,15 +234,6 @@ Sources 脚注：
 校验：
 - 提交前钩子：`.githooks/pre-commit`（新克隆执行 `git config --local core.hooksPath .githooks` 启用）。
 - 手动巡检：`python scripts/check_vault.py --all`（暂存区用 `--staged`）；实现见 [scripts/check_vault.py](scripts/check_vault.py)。
-
-MEMORY.md：
-- 根目录 [MEMORY.md](MEMORY.md) 是文件记忆入口。
-- 服务通过 Junction/链接把本 vault 用作项目记忆时，遵守以下规则：
-  - `MEMORY.md` 仅维护少量长期有效的偏好与知识指针。
-  - 变更涉及入口或引用时，检查并更新 `MEMORY.md`。
-  - 发现失效引用时，也检查并更新 `MEMORY.md`。
-  - 知识库操作以本文件为准。
-  - `MEMORY.md` 不替代外部项目自身的规则。
 
 ## Git 凭据与输出脱敏
 
