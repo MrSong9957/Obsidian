@@ -98,7 +98,6 @@ updated: 2026-12-30
 | [[wiki/上下文嵌入与近似向量检索\|上下文嵌入与近似向量检索]] | 理解词向量如何随语境变化，以及 Annoy、HNSW 怎样加快向量查找。 | embeddings, word2vec, bert, bge-m3, ann, annoy, hnsw |
 | [[wiki/上下文工程\|上下文工程：决定 Agent 每一步能看到什么]] | 解释为什么 Agent 能力高度依赖上下文，以及 Harness 如何为每次模型调用重建有效信息。 | agent, context-engineering, harness, react, llm |
 | [[wiki/上下文管理：分层压缩、信息保留与子 Agent 隔离\|上下文管理：分层压缩、信息保留与子 Agent 隔离]] | 理解如何按信息价值选择处理方式，保住关键决策，并减少主上下文中的中间材料。 | ai-agent, context-engineering, context-compression, subagents, information-management |
-| [[wiki/为什么你学了那么久却毫无长进？因为你不敢让自己看起来像个傻瓜\|为什么你学了那么久却毫无长进？因为你不敢让自己看起来像个傻瓜]] | 学习速度取决于被纠正的速度：作者中文版全文，供查阅原文和 7 条行动清单 | learning, correction, feedback, practice, full-text |
 | [[wiki/从Prompt到Graph\|从 Prompt 到 Graph：Agent 工程关注范围如何逐层扩大]] | 理解 AI 工程如何从优化提示词，演进到管理 Agent 循环、长期自治和执行图。 | agent, prompt-engineering, context-engineering, harness, loop-engineering, graph-engineering |
 | [[wiki/从零实现Agent\|从零实现Agent]] | 按 34 步迭代表从零实现终端编程 Agent——能聊天、会用工具、能改代码、稳定持续工作、可扩展发布（Rust，... | agent, coding-agent, rust, roadmap, tool-calling, codex, deepseek-harness |
 | [[wiki/假说驱动：先给答案再验证，而不是先收集全部信息\|假说驱动：先给答案再验证，而不是先收集全部信息]] | 用三步把模糊难题变成可验证的猜想，靠优先证伪快速逼近真相 | hypothesis-driven, problem-solving, decision-making, verification, consulting |
@@ -135,6 +134,7 @@ updated: 2026-12-30
 | [[wiki/第二章：上下文工程 章节结束的深度思考题\|第二章：上下文工程 章节结束的深度思考题]] | 上下文工程章末九道深度思考题与解答——缓存友好压缩、思维链保留策略、元信息可靠性、提示词防熵增、Skills 元认... | context-engineering, kv-cache, prompt-cache, agent-skills, reasoning, exercises |
 | [[wiki/系统提示词中的业务规则、示例与缓存设计\|系统提示词中的业务规则、Few-shot 示例与缓存设计]] | 把业务判断写成可执行规则，用少量示例说明边界，并兼顾跨请求缓存复用。 | prompt-engineering, business-rules, few-shot, prompt-caching, agent |
 | [[wiki/系统提示词设计\|系统提示词设计：明确要求、组织结构与执行流程]] | 写清 Agent 的职责、表达方式和工作步骤，减少理解歧义与执行遗漏。 | prompt-engineering, system-prompt, agent, workflow, xml |
+| [[wiki/纠正驱动学习\|纠正驱动学习]] | Agent 陪用户学一项技能的操作规程全文——以出错为目标、按纠正次数推进，依据 msclz 文章《Learn A... | learning, correction, feedback, practice, agent-protocol |
 | [[wiki/终端UI方案：Codex复用与首版规格\|终端UI方案：Codex复用与首版规格]] | Rust CLI 终端 UI 方案——Codex 源码按模块复用边界、Ratatui/Crossterm/rata... | rust, tui, codex, ratatui, crossterm, terminal, spec |
 | [[wiki/终端重复绘制：原因与备用屏方案\|终端重复绘制：原因与备用屏方案]] | 终端重复绘制的根因——旧画面擦除位置判断错误；全时备用屏、缩放清屏完整重画、退出恢复主屏的方案概要与真实终端验收要点 | cli, terminal, alternate-screen, ink, rendering, deepseek-harness, design |
 | [[wiki/自主-Agent\|自主 Agent：用 ReAct 循环动态决定下一步]] | 理解自主 Agent 如何规划、使用工具、处理失败，以及什么时候该和工作流混合使用。 | agent, autonomous-agent, react, workflow, harness, orchestration |
